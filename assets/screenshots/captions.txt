@@ -1,0 +1,13 @@
+01  See revenue, sales, orders and stock on one overview screen.
+02  Follow live trends, a 7-day revenue forecast and business health.
+03  Check stock value, top sellers and low-stock items in one place.
+04  Track daily revenue, category share and your top customers.
+05  Search, filter, inspect and export your records to CSV.
+06  Control what each team member can see and do with role permissions.
+07  Follow the order pipeline, daily volume and most ordered products.
+08  Use ABC analysis, buying patterns and weekly category revenue.
+09  Search, filter, sort and export your whole inventory.
+10  See active, upcoming and expired promotions at a glance.
+11  Record stock-ins and write-offs, each with a reason.
+12  Get alerts for low stock, out-of-stock items and pending orders.
+13  Review an audit trail of who did what, and when.
