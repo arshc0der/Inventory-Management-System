@@ -24,6 +24,16 @@
 #include "ims_overview.h"
 #include "ims_datacenter.h"
 #include "ims_appearance.h"
+#include "ims_modulepage.h"
+#include "ims_tools.h"
+#include "ims_avatar.h"
+#include "ims_notifications.h"
+#include "ims_analytics.h"
+#include "ims_staff.h"
+#include "add_supplier.h"
+#include "registercustomer.h"
+#include <QWindow>
+#include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QShortcut>
 #include <QVBoxLayout>
@@ -1607,10 +1617,13 @@ void DashBoard::setupEnhancements()
     const int overviewIndex = ui->stackedWidget->addWidget(overview);
     const int explorerIndex = ui->stackedWidget->addWidget(explorer);
     const int dataIndex     = ui->stackedWidget->addWidget(datacenter);
+    tools = new ToolsPage(this);
+    const int toolsIndex    = ui->stackedWidget->addWidget(tools);
 
-    overview_btn   = makeNav(tr("Overview"),    "overview_btn",   ":/resources/dashboard-icons/team-grey.svg");
-    explorer_btn   = makeNav(tr("Inventory"),   "explorer_btn",   ":/resources/product-icons/advance_view.svg");
-    datacenter_btn = makeNav(tr("Data Center"), "datacenter_btn", ":/resources/product-icons/inventry-value.svg");
+    overview_btn   = makeNav(tr("Overview"),    "overview_btn",   ":/resources/dashboard-icons/ims-overview-grey.svg");
+    explorer_btn   = makeNav(tr("Inventory"),   "explorer_btn",   ":/resources/dashboard-icons/ims-inventory-grey.svg");
+    datacenter_btn = makeNav(tr("Data Center"), "datacenter_btn", ":/resources/dashboard-icons/ims-database-grey.svg");
+    tools_btn      = makeNav(tr("Reports"),     "tools_btn",      ":/resources/dashboard-icons/ims-reports-grey.svg");
 
     if (vbox) {
         int at = vbox->indexOf(ui->dashboard_btn);
@@ -1618,6 +1631,7 @@ void DashBoard::setupEnhancements()
         at = vbox->indexOf(ui->product_btn);
         vbox->insertWidget(at >= 0 ? at + 1 : vbox->count(), explorer_btn);
         vbox->insertWidget(vbox->indexOf(explorer_btn) + 1, datacenter_btn);
+        vbox->insertWidget(vbox->indexOf(datacenter_btn) + 1, tools_btn);
     }
 
     connect(overview_btn, &QPushButton::clicked, this, [this, overviewIndex]() {
@@ -1645,6 +1659,12 @@ void DashBoard::setupEnhancements()
         ui->stackedWidget->setCurrentIndex(dataIndex);
     });
 
+    connect(tools_btn, &QPushButton::clicked, this, [this, toolsIndex]() {
+        tools->refresh();
+        setActiveNav(tools_btn);
+        ui->stackedWidget->setCurrentIndex(toolsIndex);
+    });
+
     connect(overview, &OverviewPage::actionRequested, this, [this](const QString &key) {
         if (key == "add_product")        { on_add_product_btn_clicked();     overview->refresh(); }
         else if (key == "add_sale")      { on_add_sales_btn_clicked();       overview->refresh(); }
@@ -1653,12 +1673,133 @@ void DashBoard::setupEnhancements()
         else if (key == "inventory")     { explorer_btn->click(); }
         else if (key == "datacenter")    { datacenter_btn->click(); }
         else if (key == "appearance")    { showAppearance(); }
+        else                             { handleModuleAction(key); overview->refresh(); }
     });
+
+    // ---- module pages replace the legacy KPI pages ------------------------
+    // The legacy pages keep working (their labels are still filled by the old code);
+    // whenever one of them is selected, its new ModulePage is shown instead.
+    {
+        struct Mod { const char *id; int legacyIndex; };
+        const Mod mods[] = {{"products", 1}, {"sales", 2}, {"orders", 3}, {"activity", 5},
+                            {"employees", 6}, {"promotions", 7}, {"adjustments", 8}};
+        for (const Mod &m : mods) {
+            auto *page = new ModulePage(moduleSpec(m.id), this);
+            const int idx = ui->stackedWidget->addWidget(page);
+            modulePages.insert(m.legacyIndex, page);
+            moduleIndex.insert(m.legacyIndex, idx);
+            redirectWidgets.insert(m.legacyIndex, page);
+            connect(page, &ModulePage::actionRequested, this, [this](const QString &key) { handleModuleAction(key); });
+        }
+        // main Dashboard (legacy page 0) -> analytics, Notification (legacy page 4) -> notification centre
+        analytics = new AnalyticsPage(this);
+        const int analyticsIdx = ui->stackedWidget->addWidget(analytics);
+        moduleIndex.insert(0, analyticsIdx);
+        redirectWidgets.insert(0, analytics);
+
+        notificationsPage = new NotificationsPage(this);
+        const int notifIdx = ui->stackedWidget->addWidget(notificationsPage);
+        moduleIndex.insert(4, notifIdx);
+        redirectWidgets.insert(4, notificationsPage);
+        connect(notificationsPage, &NotificationsPage::unreadChanged, this, [this](int unread) {
+            ui->notification_btn->setToolTip(unread > 0 ? tr("%1 unread notifications").arg(unread) : tr("No unread notifications"));
+        });
+
+        connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, [this](int i) {
+            if (m_redirecting || m_allowLegacy || !moduleIndex.contains(i))
+                return;
+            m_redirecting = true;
+            refreshWidget(redirectWidgets.value(i));
+            ui->stackedWidget->setCurrentIndex(moduleIndex.value(i));
+            m_redirecting = false;
+        });
+        // the initial page may already be a legacy one (employees with limited permissions)
+        const int cur = ui->stackedWidget->currentIndex();
+        if (moduleIndex.contains(cur))
+            ui->stackedWidget->setCurrentIndex(moduleIndex.value(cur));
+
+        // keep numbers fresh: when the window regains focus (after a dialog) and every 20 s
+        connect(qApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow *w) {
+            if (w && w == windowHandle())
+                refreshCurrentPage();
+        });
+        auto *auto_refresh = new QTimer(this);
+        connect(auto_refresh, &QTimer::timeout, this, [this]() { refreshCurrentPage(); });
+        auto_refresh->start(20000);
+    }
+
+    // ---- Settings page: profile card with avatar and quick actions ----------
+    {
+        const QString user = GlobalFunctions::get_username();
+        auto *card = new QFrame;
+        card->setProperty("role", "card");
+        card->setProperty("ims_managed", true);
+        auto *h = new QHBoxLayout(card);
+        h->setContentsMargins(22, 18, 22, 18);
+        h->setSpacing(20);
+
+        auto *av = new QLabel;
+        av->setFixedSize(96, 96);
+        auto refreshAvatar = [av, user]() { av->setPixmap(Avatar::pixmap(Avatar::load(user), 96, user)); };
+        refreshAvatar();
+        connect(&AvatarNotifier::instance(), &AvatarNotifier::changed, av, refreshAvatar);
+        h->addWidget(av);
+
+        auto *col = new QVBoxLayout;
+        col->setSpacing(4);
+        auto *name = new QLabel(user.isEmpty() ? tr("Your profile") : user);
+        name->setProperty("role", "title");
+        auto *role = new QLabel(GlobalFunctions::is_admin() ? tr("Administrator") : tr("Employee"));
+        role->setProperty("role", "chip-ok");
+        auto *hint = new QLabel(tr("Make it yours: shuffle a random look, customize every detail, or upload a photo."));
+        hint->setProperty("role", "muted");
+        hint->setWordWrap(true);
+        col->addWidget(name);
+        col->addWidget(role, 0, Qt::AlignLeft);
+        col->addWidget(hint);
+
+        auto *buttons = new QHBoxLayout;
+        buttons->setSpacing(8);
+        auto mk = [&](const QString &text, const char *r) {
+            auto *b = new QPushButton(text);
+            if (r && *r)
+                b->setProperty("role", r);
+            b->setCursor(Qt::PointingHandCursor);
+            buttons->addWidget(b);
+            return b;
+        };
+        auto *shuffle = mk(tr("Shuffle avatar"), "");
+        auto *custom  = mk(tr("Customize"), "primary");
+        auto *look    = mk(tr("Appearance"), "");
+        auto *dark    = mk(tr("Dark / light"), "");
+        auto *help    = mk(tr("Shortcuts & backup"), "");
+        buttons->addStretch(1);
+        col->addSpacing(6);
+        col->addLayout(buttons);
+        h->addLayout(col, 1);
+
+        connect(shuffle, &QPushButton::clicked, this, [user]() { Avatar::save(user, Avatar::randomSpec()); });
+        connect(custom, &QPushButton::clicked, this, [this, user]() { AvatarDialog dlg(user, this); dlg.exec(); });
+        connect(look, &QPushButton::clicked, this, [this]() { showAppearance(); });
+        connect(dark, &QPushButton::clicked, this, []() { ThemeManager::instance().toggle(); });
+        connect(help, &QPushButton::clicked, this, [this]() { tools_btn->click(); });
+
+        ui->verticalLayout_42->insertWidget(0, card);
+    }
 
     // ---- status bar: user, shortcuts, clock, theme switch ----------------
     QStatusBar *sb = statusBar();
     sb->setSizeGripEnabled(false);
 
+    {
+        const QString suser = GlobalFunctions::get_username();
+        auto *sbAvatar = new QLabel(sb);
+        sbAvatar->setProperty("ims_managed", true);
+        auto upd = [sbAvatar, suser]() { sbAvatar->setPixmap(Avatar::pixmap(Avatar::load(suser), 20, suser)); };
+        upd();
+        connect(&AvatarNotifier::instance(), &AvatarNotifier::changed, sbAvatar, upd);
+        sb->addWidget(sbAvatar);
+    }
     auto *who = new QLabel(QString("   %1   \u00B7   %2")
                                .arg(GlobalFunctions::get_username(),
                                     GlobalFunctions::is_admin() ? tr("Administrator") : tr("Employee")),
@@ -1716,6 +1857,8 @@ void DashBoard::setupEnhancements()
     // ---- keyboard shortcuts ----------------------------------------------
     auto *paletteKey = new QShortcut(QKeySequence("Ctrl+K"), this);
     connect(paletteKey, &QShortcut::activated, this, [this]() { showCommandPalette(); });
+    auto *helpKey = new QShortcut(QKeySequence(Qt::Key_F1), this);
+    connect(helpKey, &QShortcut::activated, this, [this]() { tools_btn->click(); });
     auto *lookKey = new QShortcut(QKeySequence("Ctrl+,"), this);
     connect(lookKey, &QShortcut::activated, this, [this]() { showAppearance(); });
     auto *sideKey = new QShortcut(QKeySequence("Ctrl+B"), this);
@@ -1741,8 +1884,26 @@ void DashBoard::setupEnhancements()
     case 8: start = ui->adjust_stock_btn; break;
     case 9: start = ui->settings_btn;     break;
     default:
-        if (ui->stackedWidget->currentWidget() == overview)
+        if (ui->stackedWidget->currentWidget() == overview) {
             start = overview_btn;
+        } else {
+            for (auto it = moduleIndex.constBegin(); it != moduleIndex.constEnd(); ++it) {
+                if (ui->stackedWidget->currentIndex() == it.value()) {
+                    switch (it.key()) {
+                    case 0: start = ui->dashboard_btn;    break;
+                    case 4: start = ui->notification_btn; break;
+                    case 1: start = ui->product_btn;      break;
+                    case 2: start = ui->supplier_btn;     break;
+                    case 3: start = ui->orders_btn;       break;
+                    case 5: start = ui->activity_btn;     break;
+                    case 6: start = ui->users_btn;        break;
+                    case 7: start = ui->promotion_btn;    break;
+                    case 8: start = ui->adjust_stock_btn; break;
+                    default: break;
+                    }
+                }
+            }
+        }
         break;
     }
     setActiveNav(start);
@@ -1760,7 +1921,7 @@ void DashBoard::setActiveNav(QPushButton *active)
     const QList<QPushButton *> navs = {
         ui->dashboard_btn, ui->product_btn, ui->supplier_btn, ui->orders_btn,
         ui->adjust_stock_btn, ui->notification_btn, ui->activity_btn,
-        ui->promotion_btn, ui->users_btn, ui->settings_btn, overview_btn, explorer_btn, datacenter_btn
+        ui->promotion_btn, ui->users_btn, ui->settings_btn, overview_btn, explorer_btn, datacenter_btn, tools_btn
     };
     for (QPushButton *b : navs) {
         if (!b)
@@ -1777,8 +1938,10 @@ void DashBoard::setActiveNav(QPushButton *active)
 void DashBoard::restyleCharts()
 {
     const QList<QChartView *> views = findChildren<QChartView *>();
-    for (QChartView *v : views)
+    for (QChartView *v : views) {
+        ThemeManager::styleChartView(v);
         ThemeManager::styleChart(v->chart());
+    }
 }
 
 void DashBoard::showCommandPalette()
@@ -1789,10 +1952,11 @@ void DashBoard::showCommandPalette()
         cmds.append(CommandPalette::Command{title, QStringLiteral("Navigate"), [b]() { b->click(); }});
     };
     go("Go to Overview",               overview_btn);
-    go("Go to Dashboard (charts)",     ui->dashboard_btn);
+    go("Go to Dashboard",              ui->dashboard_btn);
     go("Go to Products",               ui->product_btn);
     go("Go to Inventory Explorer",     explorer_btn);
     go("Go to Data Center",            datacenter_btn);
+    go("Go to Reports & Tools",        tools_btn);
     go("Go to Suppliers & Sales",      ui->supplier_btn);
     go("Go to Orders",                 ui->orders_btn);
     go("Go to Adjust Stock",           ui->adjust_stock_btn);
@@ -1811,6 +1975,7 @@ void DashBoard::showCommandPalette()
         cmds.append(CommandPalette::Command{QString("Open %1 (advanced view)").arg(QString::fromLatin1(ds[1])), "Data Center",
                                             [this, id]() { datacenter_btn->click(); datacenter->showDataset(id); }});
     }
+    cmds.append(CommandPalette::Command{"Keyboard shortcuts & help", "Help", [this]() { tools_btn->click(); }});
     cmds.append(CommandPalette::Command{"Appearance & preferences", "Appearance", [this]() { showAppearance(); }});
     cmds.append(CommandPalette::Command{"Toggle sidebar", "Appearance", [this]() { toggleSidebar(); }});
     cmds.append(CommandPalette::Command{"Search inventory", "Action", [this]() {
@@ -1831,6 +1996,33 @@ void DashBoard::showCommandPalette()
     cmds.append(CommandPalette::Command{"Quit IMS", "Application", [this]() { close(); }});
 
     auto *palette = new CommandPalette(this, cmds);
+    palette->setProvider([this](const QString &text) {
+        QList<CommandPalette::Command> out;
+        const QString like = "%" + text + "%";
+
+        QSqlQuery pq;
+        pq.prepare("SELECT name, COALESCE(category,'') FROM products WHERE name LIKE ? OR category LIKE ? ORDER BY name LIMIT 6");
+        pq.addBindValue(like);
+        pq.addBindValue(like);
+        if (pq.exec()) {
+            while (pq.next()) {
+                const QString name = pq.value(0).toString();
+                out.append(CommandPalette::Command{"Product: " + name, pq.value(1).toString(),
+                                                   [this, name]() { explorer_btn->click(); explorer->setSearch(name); }});
+            }
+        }
+        QSqlQuery cq;
+        cq.prepare("SELECT name FROM customers WHERE name LIKE ? ORDER BY name LIMIT 4");
+        cq.addBindValue(like);
+        if (cq.exec()) {
+            while (cq.next()) {
+                const QString name = cq.value(0).toString();
+                out.append(CommandPalette::Command{"Customer: " + name, "Data Center",
+                                                   [this, name]() { datacenter_btn->click(); datacenter->showDataset("customers", name); }});
+            }
+        }
+        return out;
+    });
     palette->open();
 }
 
@@ -1850,7 +2042,7 @@ void DashBoard::toggleSidebar()
     const QList<QPushButton *> navs = {
         ui->dashboard_btn, ui->product_btn, ui->supplier_btn, ui->orders_btn,
         ui->adjust_stock_btn, ui->notification_btn, ui->activity_btn,
-        ui->promotion_btn, ui->users_btn, ui->settings_btn, overview_btn, explorer_btn, datacenter_btn
+        ui->promotion_btn, ui->users_btn, ui->settings_btn, overview_btn, explorer_btn, datacenter_btn, tools_btn
     };
 
     if (!navCollapsed) {
@@ -1898,4 +2090,86 @@ void DashBoard::toggleSidebar()
         }
     });
     a->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
+
+void DashBoard::refreshWidget(QWidget *w)
+{
+    if (!w)
+        return;
+    if (auto *mp = qobject_cast<ModulePage *>(w))
+        mp->refresh();
+    else if (auto *ap = qobject_cast<AnalyticsPage *>(w))
+        ap->refresh();
+    else if (auto *np = qobject_cast<NotificationsPage *>(w))
+        np->refresh();
+    else if (w == overview)
+        overview->refresh();
+    else if (w == explorer)
+        explorer->refresh();
+    else if (w == datacenter)
+        datacenter->refreshCurrent();
+    else if (w == tools)
+        tools->refresh();
+}
+
+void DashBoard::refreshCurrentPage()
+{
+    refreshWidget(ui->stackedWidget->currentWidget());
+}
+
+// Buttons on the new module pages reuse the original slots (and so their permission checks).
+void DashBoard::handleModuleAction(const QString &key)
+{
+    if (key == "add_product")            on_add_product_btn_clicked();
+    else if (key == "update_product")    on_Update_product_btn_clicked();
+    else if (key == "delete_product")    on_Delete_Product_btn_clicked();
+    else if (key == "add_sales")         on_add_sales_btn_clicked();
+    else if (key == "update_sales")      on_update_sales_btn_clicked();
+    else if (key == "delete_sales")      on_delete_sales_btn_clicked();
+    else if (key == "add_order")         on_addorders_btn_clicked();
+    else if (key == "update_orders")     on_update_orders_btn_clicked();
+    else if (key == "delete_orders")     on_delete_orders_btn_clicked();
+    else if (key == "add_emp") {
+        if (GlobalFunctions::is_admin() || GlobalFunctions::hasPermission("add_employees")) {
+            StaffDialog dlg(StaffDialog::AddEmployee, this);
+            dlg.exec();
+        } else {
+            Toast::notify(this, tr("You do not have permission to add employees."), Toast::Warning);
+        }
+    }
+    else if (key == "update_employee") {
+        if (GlobalFunctions::is_admin() || GlobalFunctions::hasPermission("update_employees")) {
+            StaffDialog dlg(StaffDialog::EditEmployee, this);
+            dlg.exec();
+        } else {
+            Toast::notify(this, tr("You do not have permission to update employees."), Toast::Warning);
+        }
+    }
+    else if (key == "delete_employee")   on_delete_employee_btn_clicked();
+    else if (key == "update_permission") {
+        if (GlobalFunctions::is_admin()) {
+            StaffDialog dlg(StaffDialog::EditPermissions, this);
+            dlg.exec();
+        } else {
+            Toast::notify(this, tr("Only administrators can change permissions."), Toast::Warning);
+        }
+    }
+    else if (key == "add_promotion")     on_add_promotion_btn_clicked();
+    else if (key == "update_promotion")  on_update_promotion_btn_clicked();
+    else if (key == "delete_promotion")  on_delete_promotion_btn_clicked();
+    else if (key == "add_adjustment")    on_add_adjustments_btn_clicked();
+    else if (key == "new_supplier") {
+        Add_Supplier dlg(this);
+        dlg.exec();
+    } else if (key == "new_customer") {
+        RegisterCustomer dlg(this);
+        dlg.exec();
+    } else if (key == "manage_logs") {
+        m_allowLegacy = true;                       // show the original activity page once
+        ui->stackedWidget->setCurrentIndex(5);
+        m_allowLegacy = false;
+        return;
+    }
+    refreshCurrentPage();
 }

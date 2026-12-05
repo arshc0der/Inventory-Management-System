@@ -8,6 +8,7 @@ class QSlider;
 class QLabel;
 class QCheckBox;
 class QButtonGroup;
+class QComboBox;
 
 /*
  * AppearanceDialog - live controls for the look of the whole application:
@@ -28,6 +29,8 @@ private:
     QPushButton *m_comfortable = nullptr;
     QPushButton *m_compact = nullptr;
     QList<QPushButton *> m_swatches;
+    QList<QPushButton *> m_corners;
+    QComboBox *m_family = nullptr;
     QSlider *m_font = nullptr;
     QLabel *m_fontValue = nullptr;
     QCheckBox *m_motion = nullptr;

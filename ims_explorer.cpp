@@ -211,6 +211,11 @@ InventoryExplorer::InventoryExplorer(QWidget *parent)
     refresh();
 }
 
+void InventoryExplorer::setSearch(const QString &text)
+{
+    m_search->setText(text);
+}
+
 void InventoryExplorer::focusSearch()
 {
     m_search->setFocus();

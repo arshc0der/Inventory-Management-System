@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" width="720" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F62FE"/>
+      <stop offset="0.55" stop-color="#0043CE"/>
+      <stop offset="1" stop-color="#001141"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="420" fill="url(#bg)"/>
+  <circle cx="640" cy="40" r="190" fill="#FFFFFF" fill-opacity="0.05"/>
+  <circle cx="700" cy="380" r="140" fill="#FFFFFF" fill-opacity="0.05"/>
+  <g transform="translate(72 110)">
+    <rect width="104" height="104" rx="24" fill="url(#mark)" stroke="#FFFFFF" stroke-opacity="0.35"/>
+    <g transform="translate(8 8) scale(0.75)" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M64 26 L97 45 V83 L64 102 L31 83 V45 Z"/>
+      <path d="M31 45 L64 64 L97 45"/>
+      <path d="M64 64 V102"/>
+    </g>
+  </g>
+  <text x="72" y="268" font-family="Segoe UI, Arial, sans-serif" font-size="40" font-weight="600" fill="#FFFFFF">Inventory Management</text>
+  <text x="72" y="312" font-family="Segoe UI, Arial, sans-serif" font-size="40" font-weight="300" fill="#FFFFFF">System</text>
+  <text x="72" y="350" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#FFFFFF" fill-opacity="0.8">Stock, sales, orders and people in one secure workspace</text>
+  <rect x="72" y="384" width="576" height="3" rx="1.5" fill="#FFFFFF" fill-opacity="0.25"/>
+  <rect x="72" y="384" width="190" height="3" rx="1.5" fill="#FFFFFF"/>
+</svg>

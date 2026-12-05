@@ -15,6 +15,7 @@
 #include <QSplashScreen>
 #include <QThread>
 #include <QPixmap>
+#include <QIcon>
 #include <QEventLoop>
 #include <QTimer>
 
@@ -26,16 +27,19 @@ int main(int argc, char *argv[])
     ThemeManager::instance().install();
 
     // Create and show the splash screen
-    QPixmap pixmap(":/resources/splash_screen_images/splash_image.png");  // image path
+    // vector splash (falls back to the old PNG if the SVG plugin is missing)
+    QPixmap pixmap = QIcon(":/resources/splash_screen_images/splash.svg").pixmap(QSize(720, 420));
+    if (pixmap.isNull())
+        pixmap = QPixmap(":/resources/splash_screen_images/splash_image.png");
 
     // Scale the image to a smaller size (for example, 50% of its original size)
-    QSize newSize(pixmap.width() / 1.1, pixmap.height() / 1.1);  // Resize to 50% of original size
+    QSize newSize(pixmap.width(), pixmap.height());  // Resize to 50% of original size
     QPixmap scaledPixmap = pixmap.scaled(newSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QSplashScreen *splash = new QSplashScreen(scaledPixmap);
     splash->setWindowFlags(Qt::SplashScreen | Qt::WindowStaysOnTopHint);
     splash->show();
 
-    splash->showMessage("Preparing System...");
+    splash->showMessage("Preparing System...", Qt::AlignBottom | Qt::AlignRight, Qt::white);
     //Create a IMS Folder
     QString appDataPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 
@@ -56,7 +60,7 @@ int main(int argc, char *argv[])
         qDebug() << "IMS folder already exists at:" << imsPath;
     }
 
-    splash->showMessage("Preparing Database...");
+    splash->showMessage("Preparing Database...", Qt::AlignBottom | Qt::AlignRight, Qt::white);
     // Initialize the database connection
     DatabaseManager &dbManager = DatabaseManager::instance();
     if (!dbManager.getDatabase().isOpen()) {

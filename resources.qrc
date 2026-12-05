@@ -120,6 +120,16 @@
         <file>resources/employee-icons/update_permissions.svg</file>
         <file>resources/splash_screen_images/splash_image.png</file>
         <file>resources/logo/logo.png</file>
+        <file>resources/logo/logo.svg</file>
+        <file>resources/dashboard-icons/ims-overview-grey.svg</file>
+        <file>resources/dashboard-icons/ims-overview-blue.svg</file>
+        <file>resources/dashboard-icons/ims-inventory-grey.svg</file>
+        <file>resources/dashboard-icons/ims-inventory-blue.svg</file>
+        <file>resources/dashboard-icons/ims-database-grey.svg</file>
+        <file>resources/dashboard-icons/ims-database-blue.svg</file>
+        <file>resources/dashboard-icons/ims-reports-grey.svg</file>
+        <file>resources/dashboard-icons/ims-reports-blue.svg</file>
+        <file>resources/splash_screen_images/splash.svg</file>
         <file>resources/icons/select.svg</file>
         <file>logo.ico</file>
         <file>resources/vectors/under_development.svg</file>

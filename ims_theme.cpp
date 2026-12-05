@@ -22,7 +22,11 @@
 #include <QVariant>
 #include <QEasingCurve>
 
+#include <QMainWindow>
+#include <QBoxLayout>
+#include <QPainter>
 #include <QtCharts/QChart>
+#include <QtCharts/QChartView>
 #include <QtCharts/QLegend>
 #include <QtCharts/QAbstractAxis>
 #include <QtCharts/QAbstractSeries>
@@ -64,6 +68,9 @@ ThemeManager::ThemeManager() : QObject(nullptr)
     m_density = (s.value("ui/density", "comfortable").toString() == "compact") ? Compact : Comfortable;
     m_fontSize = qBound(9, s.value("ui/fontSize", 10).toInt(), 15);
     m_animations = s.value("ui/animations", true).toBool();
+    const QString cr = s.value("ui/corners", "soft").toString();
+    m_corners = (cr == "sharp") ? Sharp : (cr == "round") ? Round : Soft;
+    m_fontFamily = s.value("ui/fontFamily", "").toString();
 }
 
 void ThemeManager::install()
@@ -98,12 +105,18 @@ void ThemeManager::saveSettings() const
     s.setValue("ui/density", m_density == Compact ? "compact" : "comfortable");
     s.setValue("ui/fontSize", m_fontSize);
     s.setValue("ui/animations", m_animations);
+    s.setValue("ui/corners", m_corners == Sharp ? "sharp" : m_corners == Round ? "round" : "soft");
+    s.setValue("ui/fontFamily", m_fontFamily);
 }
 
 void ThemeManager::applyFont()
 {
     QFont f = qApp->font();
-    f.setFamilies({"IBM Plex Sans", "Segoe UI", "Inter", "Helvetica Neue", "Arial"});
+    QStringList fams;
+    if (!m_fontFamily.isEmpty())
+        fams << m_fontFamily;
+    fams << "IBM Plex Sans" << "Segoe UI" << "Inter" << "Helvetica Neue" << "Arial";
+    f.setFamilies(fams);
     f.setPointSize(m_fontSize);
     qApp->setFont(f);
 }
@@ -140,6 +153,27 @@ void ThemeManager::setFontSize(int points)
     emit appearanceChanged();
 }
 
+void ThemeManager::setCorners(Corners c)
+{
+    if (c == m_corners)
+        return;
+    m_corners = c;
+    saveSettings();
+    rebuild();
+    emit appearanceChanged();
+}
+
+void ThemeManager::setFontFamily(const QString &family)
+{
+    if (family == m_fontFamily)
+        return;
+    m_fontFamily = family;
+    saveSettings();
+    applyFont();
+    rebuild();
+    emit appearanceChanged();
+}
+
 void ThemeManager::setAnimationsEnabled(bool on)
 {
     if (on == m_animations)
@@ -155,6 +189,8 @@ void ThemeManager::resetAppearance()
     m_density = Comfortable;
     m_fontSize = 10;
     m_animations = true;
+    m_corners = Soft;
+    m_fontFamily.clear();
     m_mode = Light;
     saveSettings();
     applyFont();
@@ -243,6 +279,8 @@ QMap<QString, QString> ThemeManager::tokens() const
     t["heroStart"]        = m_accent.name();
     t["heroEnd"]          = m_accent.darker(320).name();
 
+    t["radius"] = (m_corners == Sharp) ? "0px" : (m_corners == Round) ? "10px" : "4px";
+
     // ---- density-derived paddings ----------------------------------------
     const bool c = (m_density == Compact);
     t["padBtn"]        = c ? "5px 14px"  : "9px 18px";
@@ -277,13 +315,20 @@ QMessageBox { background: @surface@; }
 QMessageBox QLabel { color: @text@; }
 
 /* ---------- containers (roles are assigned by ThemeManager::prepare) ---------- */
-QFrame[role="card"]    { background: @surface@; border: 1px solid @border@; border-radius: 4px; }
+QFrame[role="card"]    { background: @surface@; border: 1px solid @border@; border-radius: @radius@; }
 QFrame[role="panel"]   { background: transparent; border: none; }
 QFrame[role="sidebar"] { background: @surface@; border: none; border-right: 1px solid @border@; border-radius: 0; }
 QFrame[role="field"]   { background: @field@; border: none; border-bottom: 1px solid @borderStrong@; border-radius: 0; }
 QFrame[role="pill"]    { background: @field@; border: 1px solid @border@; border-radius: 20px; }
 QFrame[role="hero"]    { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 @heroStart@, stop:1 @heroEnd@); border: none; border-radius: 0; }
 QFrame[role="hero"] QLabel { color: #FFFFFF; background: transparent; }
+QFrame[role="hero"] QLabel[role="hero-title"] { font-size: 30px; font-weight: 600; }
+QFrame[role="hero"] QLabel[role="hero-sub"]   { font-size: 14px; color: rgba(255,255,255,215); }
+QFrame[role="hero"] QLabel[role="hero-brand"] { font-size: 13px; font-weight: 700; color: rgba(255,255,255,235); }
+QFrame[role="hero"] QLabel[role="hero-feature"] { font-size: 14px; color: rgba(255,255,255,235); }
+QFrame[role="hero"] QLabel[role="hero-foot"]  { font-size: 12px; color: rgba(255,255,255,170); }
+QFrame[role="sheet"] { background: @surface@; border: 1px solid @border@; border-radius: @radius@; }
+QGraphicsView { background: transparent; border: none; }
 QFrame[role="field"] QLineEdit, QFrame[role="field"] QComboBox { background: transparent; border: none; }
 QFrame[role="field"] QLineEdit:focus { border: none; }
 
@@ -291,14 +336,17 @@ QFrame[role="card"][accent="0"] { border-left: 4px solid @btnPrimary@; }
 QFrame[role="card"][accent="1"] { border-left: 4px solid #8A3FFC; }
 QFrame[role="card"][accent="2"] { border-left: 4px solid #009D9A; }
 QFrame[role="card"][accent="3"] { border-left: 4px solid #FF832B; }
+QFrame[role="card"][accent="4"] { border-left: 4px solid #DA1E28; }
 
 QLabel[role="kpi"]   { font-size: 15px; font-weight: 600; color: @text@; }
 QLabel[role="muted"] { color: @text2@; }
+QLabel[role="heading"] { font-weight: 600; color: @text@; }
 QLabel[role="title"] { font-size: 22px; font-weight: 600; color: @text@; }
 QLabel[role="stat"]  { font-size: 26px; font-weight: 300; color: @text@; }
+QLabel[role="stat-sm"] { font-size: 20px; font-weight: 600; color: @text@; }
 
 /* ---------- buttons ---------- */
-QPushButton { background: @btnSecondary@; color: #FFFFFF; border: none; border-radius: 4px; padding: @padBtn@; font-weight: 500; }
+QPushButton { background: @btnSecondary@; color: #FFFFFF; border: none; border-radius: @radius@; padding: @padBtn@; font-weight: 500; }
 QPushButton:hover   { background: @btnSecondaryHover@; }
 QPushButton:pressed { background: @btnSecondaryActive@; }
 QPushButton:focus   { outline: none; border: 2px solid @accent@; padding: @padBtnFocus@; }
@@ -325,7 +373,8 @@ QPushButton[role="nav"]:hover  { background: @navHover@; color: @text@; }
 QPushButton[role="nav"]:focus  { border: none; border-left: 3px solid transparent; padding: @padNav@; }
 QPushButton[role="nav"][active="true"] { background: @navActive@; color: @accent@; border-left: 3px solid @accent@; font-weight: 600; }
 
-QPushButton#toggle_button_main_circle, QPushButton#toggle_button_admin_circle { background: @btnPrimary@; border-radius: 15px; padding: 0; }
+QPushButton#toggle_button_main_circle, QPushButton#toggle_button_admin_circle { background: transparent; color: @accent@; border: 1px solid @accent@; border-radius: @radius@; padding: 5px 12px; font-weight: 500; }
+QPushButton#toggle_button_main_circle:hover, QPushButton#toggle_button_admin_circle:hover { background: @navHover@; }
 
 /* ---------- inputs ---------- */
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QDateTimeEdit, QTimeEdit, QTextEdit, QPlainTextEdit {
@@ -365,7 +414,7 @@ QTabWidget::pane { border: none; border-top: 1px solid @border@; background: tra
 QTabBar::tab { background: transparent; color: @text2@; padding: @padTab@; border: none; border-bottom: 2px solid transparent; }
 QTabBar::tab:hover { color: @text@; background: @navHover@; }
 QTabBar::tab:selected { color: @text@; border-bottom: 2px solid @accent@; font-weight: 600; }
-QGroupBox { border: 1px solid @border@; border-radius: 4px; margin-top: 14px; padding-top: 10px; color: @text@; }
+QGroupBox { border: 1px solid @border@; border-radius: @radius@; margin-top: 14px; padding-top: 10px; color: @text@; }
 QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; }
 QProgressBar { background: @border@; border: none; border-radius: 2px; height: 4px; text-align: center; color: transparent; }
 QProgressBar::chunk { background: @btnPrimary@; border-radius: 2px; }
@@ -381,8 +430,8 @@ QMenu::item:selected { background: @btnPrimary@; color: #FFFFFF; }
 /* ---------- scrollbars ---------- */
 QScrollBar:vertical   { background: transparent; width: 10px; margin: 0; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
-QScrollBar::handle:vertical   { background: @thumb@; min-height: 32px; border-radius: 4px; margin: 2px; }
-QScrollBar::handle:horizontal { background: @thumb@; min-width: 32px; border-radius: 4px; margin: 2px; }
+QScrollBar::handle:vertical   { background: @thumb@; min-height: 32px; border-radius: @radius@; margin: 2px; }
+QScrollBar::handle:horizontal { background: @thumb@; min-width: 32px; border-radius: @radius@; margin: 2px; }
 QScrollBar::handle:hover { background: @borderStrong@; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
@@ -450,6 +499,7 @@ void ThemeManager::prepare(QWidget *root)
     classifyButtons(root);
     classifyLabels(root);
     classifyFrames(root);
+    polishWindow(root);
 
     // 3. Tables get a calmer default look.
     const QList<QTableView *> tables = root->findChildren<QTableView *>();
@@ -480,9 +530,10 @@ void ThemeManager::classifyButtons(QWidget *root)
         {"promotion_btn",    ":/resources/dashboard-icons/promotion-blue.svg"},
         {"users_btn",        ":/resources/dashboard-icons/user-blue.svg"},
         {"settings_btn",     ":/resources/dashboard-icons/settings-blue.svg"},
-        {"explorer_btn",     ":/resources/product-icons/advance_view.svg"},
-        {"overview_btn",     ":/resources/dashboard-icons/team-blue.svg"},
-        {"datacenter_btn",   ":/resources/product-icons/inventry-value.svg"},
+        {"explorer_btn",     ":/resources/dashboard-icons/ims-inventory-blue.svg"},
+        {"overview_btn",     ":/resources/dashboard-icons/ims-overview-blue.svg"},
+        {"datacenter_btn",   ":/resources/dashboard-icons/ims-database-blue.svg"},
+        {"tools_btn",        ":/resources/dashboard-icons/ims-reports-blue.svg"},
     };
 
     const QRegularExpression dangerRx("delete|remove|terminate|cancel order",
@@ -500,6 +551,13 @@ void ThemeManager::classifyButtons(QWidget *root)
         const QString name = b->objectName();
         const QString text = b->text().trimmed();
 
+        // The old per-module "Advance View" buttons are replaced by the Data Center page.
+        if (text.contains("advance view", Qt::CaseInsensitive)
+            || name.contains("advance_view", Qt::CaseInsensitive)) {
+            b->hide();
+            continue;
+        }
+
         if (navIcons.contains(name)) {
             b->setProperty("role", "nav");
             b->setProperty("active", false);
@@ -511,7 +569,7 @@ void ThemeManager::classifyButtons(QWidget *root)
                 b->setIcon(QIcon(navIcons.value(name)));
         } else if (text.isEmpty() && !b->icon().isNull()) {
             b->setProperty("role", "icon");
-        } else if (isLogin && (name == "pushButton" || name == "forgot_password_btn")) {
+        } else if ((isLogin && (name == "pushButton" || name == "forgot_password_btn")) || name == "already_signin_btn") {
             b->setProperty("role", "ghost");
         } else if (name == "toggle_button_main_circle" || name == "toggle_button_admin_circle") {
             // styled by id in the stylesheet
@@ -533,6 +591,10 @@ void ThemeManager::classifyLabels(QWidget *root)
     for (QLabel *l : labels) {
         if (isManaged(l))
             continue;
+        const QString lname = l->objectName();
+        if (lname == "company_label") continue;   // role is set by the login window itself
+        if (lname == "title_label") { l->setProperty("role", "title"); continue; }
+        if (lname == "subtitle_label" || lname.startsWith("cap_")) { l->setProperty("role", "muted"); continue; }
         const QString text = l->text();
         if (!text.isEmpty() && !genericName.match(l->objectName()).hasMatch()
             && hasDigit.match(text).hasMatch() && l->pixmap(Qt::ReturnByValue).isNull()) {
@@ -561,6 +623,10 @@ void ThemeManager::classifyFrames(QWidget *root)
 
         if (f == hero) {
             f->setProperty("role", "hero");
+            continue;
+        }
+        if (f->objectName() == "formCard" || f->objectName() == "pickerCard") {
+            f->setProperty("role", "sheet");
             continue;
         }
         if (f->objectName() == "toggle_frame") {
@@ -618,8 +684,98 @@ void ThemeManager::classifyFrames(QWidget *root)
 }
 
 // ---------------------------------------------------------------------------
+// Layout polish: centred "sheet" on large screens, split-screen login
+// ---------------------------------------------------------------------------
+void ThemeManager::polishWindow(QWidget *root)
+{
+    if (!root || isManaged(root))
+        return;
+    const QString n = root->objectName();
+    if (n == "DashBoard")
+        return;   // the dashboard already fills the window
+
+    // ---- login window (layout is defined in mainwindow.ui) ----------------
+    if (n == "MainWindow") {
+        auto setRole = [root](const char *name, const char *role) {
+            if (QWidget *w = root->findChild<QWidget *>(name))
+                w->setProperty("role", role);
+        };
+        setRole("heroFrame", "hero");
+        setRole("formPanel", "panel");
+        setRole("formCard", "sheet");
+        setRole("toggle_frame", "pill");
+        setRole("brand_label", "hero-brand");
+        setRole("label_5", "hero-title");
+        setRole("label_6", "hero-sub");
+        setRole("feature_1", "hero-feature");
+        setRole("feature_2", "hero-feature");
+        setRole("feature_3", "hero-feature");
+        setRole("hero_footer", "hero-foot");
+        setRole("label", "title");
+        setRole("label_sub", "muted");
+        setRole("label_footer", "muted");
+        setRole("label_input_uername_email", "muted");
+        setRole("label_4", "muted");
+        setRole("toogle_status_label", "chip-ok");
+        setRole("title_job_label", "heading");
+        return;
+    }
+
+    // ---- sign-up window + password dialogs (layouts live in their .ui files)
+    auto role = [root](const char *name, const char *r) {
+        if (QWidget *w = root->findChild<QWidget *>(name))
+            w->setProperty("role", r);
+    };
+    if (n == "Register") {
+        role("formCard", "sheet");
+        role("label", "title");
+        role("label_sub", "muted");
+        role("label_business_name", "heading");
+        role("label_select_url", "muted");
+        return;
+    }
+    if (n == "Forgot_Password_Dialog" || n == "Reset_Password_Dialog") {
+        role("frame", "panel");
+        role("label_brand", "muted");
+        role("label", "title");
+        role("label_2", "muted");
+        role("status_label", "chip-ok");
+        return;
+    }
+
+    // ---- everything else: one big frame -> centred sheet ----------------
+    QWidget *host = root;
+    if (auto *mw = qobject_cast<QMainWindow *>(root))
+        host = mw->centralWidget();
+    if (!host || !host->layout())
+        return;
+    QLayout *lay = host->layout();
+    if (lay->count() != 1 || !lay->itemAt(0)->widget())
+        return;
+    auto *frame = qobject_cast<QFrame *>(lay->itemAt(0)->widget());
+    if (!frame || QString::fromLatin1(frame->metaObject()->className()) != QLatin1String("QFrame"))
+        return;
+
+    frame->setProperty("role", "sheet");
+    frame->setMaximumWidth(1040);
+    lay->setAlignment(frame, Qt::AlignHCenter);
+}
+
+// ---------------------------------------------------------------------------
 // Charts
 // ---------------------------------------------------------------------------
+void ThemeManager::styleChartView(QChartView *view)
+{
+    if (!view)
+        return;
+    view->setFrameShape(QFrame::NoFrame);
+    view->setBackgroundBrush(Qt::NoBrush);
+    view->setAutoFillBackground(false);
+    if (view->viewport())
+        view->viewport()->setAutoFillBackground(false);
+    view->setRenderHint(QPainter::Antialiasing, true);
+}
+
 void ThemeManager::styleChart(QChart *chart)
 {
     if (!chart)
@@ -634,6 +790,8 @@ void ThemeManager::styleChart(QChart *chart)
     chart->setBackgroundBrush(QBrush(Qt::transparent));
     chart->setBackgroundPen(Qt::NoPen);
     chart->setBackgroundRoundness(0);
+    chart->setPlotAreaBackgroundVisible(false);
+    chart->setMargins(QMargins(6, 6, 6, 6));
     chart->setTitleBrush(QBrush(text));
     QFont tf = chart->titleFont();
     tf.setPointSize(11);
@@ -652,6 +810,13 @@ void ThemeManager::styleChart(QChart *chart)
         a->setTitleBrush(QBrush(text));
         a->setGridLinePen(QPen(grid, 1));
         a->setLinePen(QPen(axisLine, 1));
+
+        QFont lf = a->labelsFont();
+        lf.setPointSizeF(8.5);
+        a->setLabelsFont(lf);
+        // angled labels get more room, so they are not cut to "Produ..." / "20..."
+        if (a->orientation() == Qt::Horizontal && a->type() != QAbstractAxis::AxisTypeValue)
+            a->setLabelsAngle(-35);
     }
 
     const QList<QAbstractSeries *> series = chart->series();

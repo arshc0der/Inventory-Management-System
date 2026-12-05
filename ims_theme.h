@@ -8,6 +8,7 @@
 
 class QWidget;
 class QChart;
+class QChartView;
 class QEvent;
 
 /*
@@ -33,6 +34,7 @@ class ThemeManager : public QObject
 public:
     enum Mode { Light, Dark };
     enum Density { Comfortable, Compact };
+    enum Corners { Sharp, Soft, Round };
 
     static ThemeManager &instance();
 
@@ -51,6 +53,10 @@ public:
     void setDensity(Density d);
     int fontSize() const { return m_fontSize; }
     void setFontSize(int points);
+    Corners corners() const { return m_corners; }
+    void setCorners(Corners c);
+    QString fontFamily() const { return m_fontFamily; }     // empty = default stack
+    void setFontFamily(const QString &family);
     bool animationsEnabled() const { return m_animations; }
     void setAnimationsEnabled(bool on);
     int rowHeight() const { return m_density == Compact ? 30 : 40; }
@@ -64,6 +70,7 @@ public:
 
     // Apply theme colours, fonts and animation to a chart.
     static void styleChart(QChart *chart);
+    static void styleChartView(QChartView *view);
 
     // Re-evaluate the stylesheet on one widget after changing a dynamic property.
     static void repolish(QWidget *w);
@@ -84,6 +91,7 @@ private:
     void classifyButtons(QWidget *root);
     void classifyFrames(QWidget *root);
     void classifyLabels(QWidget *root);
+    void polishWindow(QWidget *root);
 
     void saveSettings() const;
     void applyFont();
@@ -92,6 +100,8 @@ private:
     QColor m_accent = QColor("#0F62FE");
     Density m_density = Comfortable;
     int m_fontSize = 10;
+    Corners m_corners = Soft;
+    QString m_fontFamily;
     bool m_animations = true;
     bool m_installed = false;
 };

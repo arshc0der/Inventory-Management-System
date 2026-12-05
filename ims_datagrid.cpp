@@ -102,7 +102,7 @@ protected:
 };
 
 // ---------------------------------------------------------------------------
-DataGrid::DataGrid(const GridSpec &spec, QWidget *parent)
+DataGrid::DataGrid(const GridSpec &spec, QWidget *parent, bool compact)
     : QWidget(parent), m_spec(spec)
 {
     setObjectName("DataGrid_" + spec.id);
@@ -116,7 +116,10 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent)
     }
 
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(20, 20, 20, 16);
+    if (compact)
+        root->setContentsMargins(0, 0, 0, 0);
+    else
+        root->setContentsMargins(20, 20, 20, 16);
     root->setSpacing(14);
 
     // ---- header ----------------------------------------------------------
@@ -128,10 +131,11 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent)
     head->setSpacing(2);
     head->addWidget(title);
     head->addWidget(sub);
-    root->addLayout(head);
+    if (!compact)
+        root->addLayout(head);
 
     // ---- KPI strip -------------------------------------------------------
-    if (!m_spec.stats.isEmpty()) {
+    if (!compact && !m_spec.stats.isEmpty()) {
         auto *strip = new QHBoxLayout;
         strip->setSpacing(14);
         for (const GridStat &st : m_spec.stats) {
@@ -217,6 +221,8 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent)
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->horizontalHeader()->setMaximumSectionSize(420);
     m_table->horizontalHeader()->setStretchLastSection(true);
+    if (compact)
+        m_table->setMinimumHeight(380);
 
     for (int c = 0; c < m_spec.columns.size(); ++c) {
         auto *act = colMenu->addAction(m_spec.columns.at(c).header);
@@ -279,6 +285,11 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent)
     });
 
     refresh();
+}
+
+void DataGrid::setSearch(const QString &text)
+{
+    m_search->setText(text);
 }
 
 void DataGrid::focusSearch()

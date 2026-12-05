@@ -77,6 +77,7 @@ Products_Hightlights_Min_Level_Chart::Products_Hightlights_Min_Level_Chart(QWidg
     // Add the chart to a ChartView
     ThemeManager::styleChart(chart);   // theme colours + animation
     QChartView *chartView = new QChartView(chart, this);
+    ThemeManager::styleChartView(chartView);
     chartView->setRenderHint(QPainter::Antialiasing);
 
     // Add the ChartView to the UI layout

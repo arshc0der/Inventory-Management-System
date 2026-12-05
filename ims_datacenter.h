@@ -4,11 +4,16 @@
 #include <QWidget>
 #include <QMap>
 #include <QString>
+#include "ims_datagrid.h"
 
 class QListWidget;
 class QListWidgetItem;
 class QStackedWidget;
 class DataGrid;
+
+// All data set definitions (used by the Data Center and by the module pages).
+QList<GridSpec> allGridSpecs();
+GridSpec gridSpecById(const QString &id);
 
 /*
  * DataCenter - the "advanced view" hub. A list of data sets on the left
@@ -23,7 +28,7 @@ public:
     explicit DataCenter(QWidget *parent = nullptr);
 
 public slots:
-    void showDataset(const QString &id);   // e.g. "orders"
+    void showDataset(const QString &id, const QString &search = QString());   // e.g. "orders"
     void refreshCurrent();
 
 private:

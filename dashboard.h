@@ -2,6 +2,7 @@
 #define DASHBOARD_H
 
 #include <QMainWindow>
+#include <QMap>
 #include <addproduct.h>
 #include <updateproduct.h>
 #include <deleteproduct.h>
@@ -31,6 +32,10 @@ class DashBoard;
 class InventoryExplorer;
 class OverviewPage;
 class DataCenter;
+class ModulePage;
+class ToolsPage;
+class AnalyticsPage;
+class NotificationsPage;
 class QPushButton;
 class QLabel;
 
@@ -133,10 +138,22 @@ private:
     void restyleCharts();
     void showAppearance();
     void toggleSidebar();
+    void handleModuleAction(const QString &key);
+    void refreshCurrentPage();
+    void refreshWidget(QWidget *w);
+    AnalyticsPage *analytics = nullptr;
+    NotificationsPage *notificationsPage = nullptr;
+    QMap<int, QWidget *> redirectWidgets;   // legacy page index -> replacement page
+    QMap<int, ModulePage *> modulePages;   // legacy page index -> new page
+    QMap<int, int> moduleIndex;            // legacy page index -> stack index of the new page
+    bool m_redirecting = false;
+    bool m_allowLegacy = false;
     OverviewPage *overview = nullptr;
     DataCenter *datacenter = nullptr;
     QPushButton *overview_btn = nullptr;
     QPushButton *datacenter_btn = nullptr;
+    ToolsPage *tools = nullptr;
+    QPushButton *tools_btn = nullptr;
     bool navCollapsed = false;
     int navOrigWidth = 0, navOrigMin = 0, navOrigMax = 16777215;
     InventoryExplorer *explorer = nullptr;

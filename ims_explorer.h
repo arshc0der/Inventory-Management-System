@@ -31,6 +31,7 @@ public slots:
     void refresh();
     void exportCsv();
     void focusSearch();
+    void setSearch(const QString &text);
 
 private:
     void applyFilters();

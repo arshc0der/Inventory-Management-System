@@ -52,13 +52,15 @@ class DataGrid : public QWidget
 {
     Q_OBJECT
 public:
-    explicit DataGrid(const GridSpec &spec, QWidget *parent = nullptr);
+    // compact = embedded in another page: no title / KPI strip, tighter margins
+    explicit DataGrid(const GridSpec &spec, QWidget *parent = nullptr, bool compact = false);
     const GridSpec &spec() const { return m_spec; }
 
 public slots:
     void refresh();
     void exportCsv();
     void focusSearch();
+    void setSearch(const QString &text);
 
 private:
     void applyFilters();

@@ -7,6 +7,10 @@
 #include <QDebug>
 #include "DatabaseManager.h"  // Singleton database connection
 #include <QCloseEvent>
+#include <QResizeEvent>
+#include <QStyle>
+#include <QIcon>
+#include <QLineEdit>
 #include <QThread>
 #include <globalfunctions.h>
 #include <QDateTime>
@@ -25,21 +29,29 @@ MainWindow::MainWindow(QWidget *parent)
     ui->setupUi(this);
     ui->toggle_button_admin_circle->hide();
 
-    //hide create account button for security reasons
-    QSqlQuery checkAdmin;
-    checkAdmin.prepare("SELECT COUNT(*) FROM users");
-
-    if (checkAdmin.exec() && checkAdmin.next()) {
-        int adminCount = checkAdmin.value(0).toInt();
-
-        if (adminCount > 0) {
-            ui->pushButton->hide();
-        }
-    }
+    // A workspace (company) is registered exactly once. Until then the only option is to register it;
+    // afterwards the sign-up button disappears and a short "workspace" note appears instead.
+    refreshCompanyInfo();
 
     //hide the forget button
     ui->forgot_password_btn->setVisible(false);
 
+    // crisp vector logo in the brand panel
+    ui->brand_mark->setPixmap(QIcon(":/resources/logo/logo.svg").pixmap(QSize(56, 56)));
+
+    // Enter submits the form
+    connect(ui->username_lineEdit, &QLineEdit::returnPressed, ui->login_btn, &QPushButton::click);
+    connect(ui->pass_lineEdit, &QLineEdit::returnPressed, ui->login_btn, &QPushButton::click);
+    ui->username_lineEdit->setFocus();
+
+}
+
+// Responsive: below ~860 px the brand panel is dropped and the form takes the whole window.
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    if (QWidget *hero = findChild<QWidget *>("heroFrame"))
+        hero->setVisible(width() >= 860);
 }
 
 MainWindow::~MainWindow()
@@ -59,7 +71,53 @@ void MainWindow::on_checkBox_checkStateChanged(const Qt::CheckState &arg1)
 void MainWindow::on_pushButton_clicked()
 {
     reg = new Register(this);
+    connect(reg, &QObject::destroyed, this, [this]() { refreshCompanyInfo(); });
     reg->show();
+}
+
+void MainWindow::refreshCompanyInfo()
+{
+    QSqlQuery q;
+    int users = 0;
+    QString name, address, email;
+    if (q.exec("SELECT COUNT(*) FROM users") && q.next())
+        users = q.value(0).toInt();
+    if (users > 0) {
+        QSqlQuery info;
+        if (info.exec("SELECT business_name, COALESCE(address,''), COALESCE(email,'') FROM users ORDER BY id LIMIT 1") && info.next()) {
+            name = info.value(0).toString();
+            address = info.value(1).toString();
+            email = info.value(2).toString();
+        }
+    }
+
+    const bool hasCompany = users > 0;
+    ui->pushButton->setVisible(!hasCompany);
+    ui->pushButton->setText(tr("Register your company"));
+    ui->company_info_btn->setVisible(hasCompany);
+
+    if (hasCompany) {
+        ui->label_sub->setText(tr("Sign in to continue to your workspace."));
+        ui->company_label->setText(tr("Workspace:  %1").arg(name.isEmpty() ? tr("your company") : name));
+        ui->company_label->setProperty("role", "chip-ok");
+        company_details = tr("Company:  %1\nAddress:  %2\nAdministrator contact:  %3\n\n"
+                             "A company is already registered on this system, so new sign-ups are turned off. "
+                             "Ask your administrator to add you as an employee, then sign in with the email and "
+                             "temporary password you were given.")
+                              .arg(name, address.isEmpty() ? tr("-") : address, email.isEmpty() ? tr("-") : email);
+    } else {
+        ui->label_sub->setText(tr("Welcome! Register your company once to get started."));
+        ui->company_label->setText(tr("No company registered yet"));
+        ui->company_label->setProperty("role", "chip-warn");
+        company_details.clear();
+    }
+    ui->company_label->style()->unpolish(ui->company_label);
+    ui->company_label->style()->polish(ui->company_label);
+}
+
+void MainWindow::on_company_info_btn_clicked()
+{
+    QMessageBox::information(this, tr("About this workspace"), company_details);
 }
 
 void MainWindow::on_login_btn_clicked()

@@ -13,6 +13,14 @@ SOURCES += \
     ims_datagrid.cpp \
     ims_datacenter.cpp \
     ims_overview.cpp \
+    ims_charts.cpp \
+    ims_charts2.cpp \
+    ims_modulepage.cpp \
+    ims_tools.cpp \
+    ims_staff.cpp \
+    ims_analytics.cpp \
+    ims_avatar.cpp \
+    ims_notifications.cpp \
     ims_appearance.cpp \
     ims_fx.cpp \
     ims_palette.cpp \
@@ -58,6 +66,14 @@ HEADERS += \
     ims_datagrid.h \
     ims_datacenter.h \
     ims_overview.h \
+    ims_charts.h \
+    ims_charts2.h \
+    ims_modulepage.h \
+    ims_tools.h \
+    ims_staff.h \
+    ims_analytics.h \
+    ims_avatar.h \
+    ims_notifications.h \
     ims_appearance.h \
     ims_fx.h \
     ims_palette.h \

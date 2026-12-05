@@ -21,11 +21,18 @@ public:
     ~MainWindow();
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    void refreshCompanyInfo();
+    QString company_details;
+public:
 
 private slots:
     void on_checkBox_checkStateChanged(const Qt::CheckState &arg1);
 
     void on_pushButton_clicked();
+    void on_company_info_btn_clicked();
 
     void on_login_btn_clicked();
 

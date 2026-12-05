@@ -38,6 +38,24 @@ QList<GridSpec> buildSpecs()
     const bool admin = GlobalFunctions::is_admin();
     QList<GridSpec> list;
 
+    {   // ---------------------------------------------------------- products
+        GridSpec s;
+        s.id = "products"; s.title = "Products"; s.permission = "advance_view_products";
+        s.subtitle = "Every product with stock level, value and status.";
+        s.sql = "SELECT p.product_id, p.name, COALESCE(p.category,'-'), COALESCE(sp.name,'-'), p.quantity, "
+                "p.minimum_stock_level, p.price, p.quantity * p.price, "
+                "CASE WHEN p.quantity <= 0 THEN 'Out of stock' WHEN p.quantity <= p.minimum_stock_level "
+                "THEN 'Low stock' ELSE 'In stock' END, COALESCE(p.purchase_date,'') "
+                "FROM products p LEFT JOIN suppliers sp ON sp.supplier_id = p.supplier_id ORDER BY p.name";
+        s.columns = {col("ID", T::Int), col("Product"), col("Category"), col("Supplier"),
+                     col("Qty", T::Int, true, true), col("Min level", T::Int), col("Unit price", T::Money),
+                     col("Stock value", T::Money, true, true), col("Status", T::Status), col("Purchased", T::Date)};
+        s.stats = {stat("Products", "SELECT COUNT(*) FROM products"),
+                   stat("Units in stock", "SELECT COALESCE(SUM(quantity),0) FROM products"),
+                   stat("Stock value", "SELECT COALESCE(SUM(quantity*price),0) FROM products", 'm'),
+                   stat("Need attention", "SELECT COUNT(*) FROM products WHERE quantity <= minimum_stock_level")};
+        list << s;
+    }
     {   // ------------------------------------------------------------- sales
         GridSpec s;
         s.id = "sales"; s.title = "Sales"; s.permission = "advance_view_sales";
@@ -210,6 +228,20 @@ bool allowed(const GridSpec &s)
 }
 } // namespace
 
+QList<GridSpec> allGridSpecs()
+{
+    return specs();
+}
+
+GridSpec gridSpecById(const QString &id)
+{
+    for (const GridSpec &s : specs()) {
+        if (s.id == id)
+            return s;
+    }
+    return GridSpec();
+}
+
 // ---------------------------------------------------------------------------
 DataCenter::DataCenter(QWidget *parent)
     : QWidget(parent)
@@ -288,14 +320,18 @@ void DataCenter::select(int row)
         m_stack->setCurrentIndex(m_pageOfId.value(id));
 }
 
-void DataCenter::showDataset(const QString &id)
+void DataCenter::showDataset(const QString &id, const QString &search)
 {
     for (int i = 0; i < m_list->count(); ++i) {
         QListWidgetItem *it = m_list->item(i);
         if (it->data(Qt::UserRole).toString() == id) {
-            if (it->flags() & Qt::ItemIsEnabled)
+            if (it->flags() & Qt::ItemIsEnabled) {
                 m_list->setCurrentRow(i);
-            else
+                if (!search.isEmpty()) {
+                    if (auto *g = qobject_cast<DataGrid *>(m_stack->currentWidget()))
+                        g->setSearch(search);
+                }
+            } else
                 Toast::notify(this, tr("You do not have permission to open this view."), Toast::Warning);
             return;
         }

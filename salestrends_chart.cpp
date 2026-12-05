@@ -71,6 +71,7 @@ SalesTrends_chart::SalesTrends_chart(QWidget *parent)
     // Add the chart to a ChartView
     ThemeManager::styleChart(chart);   // theme colours + animation
     QChartView *chartView = new QChartView(chart, this);
+    ThemeManager::styleChartView(chartView);
     chartView->setRenderHint(QPainter::Antialiasing);
 
     // Add the ChartView to the UI layout

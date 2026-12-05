@@ -6,6 +6,8 @@
 #include <QLabel>
 #include <QCheckBox>
 #include <QButtonGroup>
+#include <QComboBox>
+#include <QFontDatabase>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QSignalBlocker>
@@ -34,7 +36,7 @@ AppearanceDialog::AppearanceDialog(QWidget *parent)
     setWindowTitle(tr("Appearance & preferences"));
     setProperty("ims_managed", true);
     setModal(true);
-    setFixedWidth(460);
+    setMinimumWidth(480);
 
     ThemeManager &tm = ThemeManager::instance();
 
@@ -110,6 +112,43 @@ AppearanceDialog::AppearanceDialog(QWidget *parent)
     connect(m_compact, &QPushButton::clicked, this,
             []() { ThemeManager::instance().setDensity(ThemeManager::Compact); });
 
+    // ---- corners ---------------------------------------------------------
+    root->addSpacing(6);
+    root->addWidget(caption(tr("CORNERS"), this));
+    auto *cornerRow = new QHBoxLayout;
+    auto *cornerGroup = new QButtonGroup(this);
+    const struct { const char *name; ThemeManager::Corners c; } corners[] = {
+        {"Sharp", ThemeManager::Sharp}, {"Soft", ThemeManager::Soft}, {"Round", ThemeManager::Round}};
+    for (const auto &cr : corners) {
+        auto *b = new QPushButton(tr(cr.name), this);
+        b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setProperty("corner", int(cr.c));
+        cornerGroup->addButton(b);
+        cornerRow->addWidget(b, 1);
+        m_corners << b;
+        const ThemeManager::Corners value = cr.c;
+        connect(b, &QPushButton::clicked, this, [value]() { ThemeManager::instance().setCorners(value); });
+    }
+    root->addLayout(cornerRow);
+
+    // ---- font family -----------------------------------------------------
+    root->addSpacing(6);
+    root->addWidget(caption(tr("FONT"), this));
+    m_family = new QComboBox(this);
+    m_family->addItem(tr("Default (IBM Plex Sans / Segoe UI)"), QString());
+    const QStringList wanted = {"Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Trebuchet MS",
+                                "Georgia", "Consolas", "Inter", "Roboto", "Helvetica Neue"};
+    const QStringList installed = QFontDatabase::families();
+    for (const QString &f : wanted) {
+        if (installed.contains(f))
+            m_family->addItem(f, f);
+    }
+    root->addWidget(m_family);
+    connect(m_family, &QComboBox::currentIndexChanged, this, [this]() {
+        ThemeManager::instance().setFontFamily(m_family->currentData().toString());
+    });
+
     // ---- text size -------------------------------------------------------
     root->addSpacing(6);
     root->addWidget(caption(tr("TEXT SIZE"), this));
@@ -163,6 +202,15 @@ void AppearanceDialog::sync()
     m_dark->setChecked(tm.isDark());
     m_comfortable->setChecked(tm.density() == ThemeManager::Comfortable);
     m_compact->setChecked(tm.density() == ThemeManager::Compact);
+
+    for (QPushButton *b : m_corners)
+        b->setChecked(b->property("corner").toInt() == int(tm.corners()));
+
+    {
+        const QSignalBlocker block(m_family);
+        const int fi = m_family->findData(tm.fontFamily());
+        m_family->setCurrentIndex(fi >= 0 ? fi : 0);
+    }
 
     for (QPushButton *b : m_swatches)
         b->setChecked(QColor(b->property("hex").toString()) == tm.accentColor());

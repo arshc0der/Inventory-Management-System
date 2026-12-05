@@ -70,6 +70,19 @@ void CommandPalette::applyFilter(const QString &text)
                                                           : c.title + "      \u00B7  " + c.hint,
                                          m_list);
         item->setData(Qt::UserRole, i);
+        item->setData(Qt::UserRole + 1, false);
+    }
+
+    // live results (products, customers, ...)
+    m_dynamic.clear();
+    if (m_provider && text.trimmed().size() >= 2) {
+        m_dynamic = m_provider(text.trimmed());
+        for (int i = 0; i < m_dynamic.size(); ++i) {
+            const Command &c = m_dynamic.at(i);
+            auto *item = new QListWidgetItem(c.hint.isEmpty() ? c.title : c.title + "      \u00B7  " + c.hint, m_list);
+            item->setData(Qt::UserRole, i);
+            item->setData(Qt::UserRole + 1, true);
+        }
     }
     if (m_list->count() > 0)
         m_list->setCurrentRow(0);
@@ -81,10 +94,12 @@ void CommandPalette::runCurrent()
     if (!item)
         return;
     const int idx = item->data(Qt::UserRole).toInt();
-    if (idx < 0 || idx >= m_commands.size())
+    const bool dyn = item->data(Qt::UserRole + 1).toBool();
+    const QList<Command> &src = dyn ? m_dynamic : m_commands;
+    if (idx < 0 || idx >= src.size())
         return;
 
-    const std::function<void()> fn = m_commands.at(idx).action;
+    const std::function<void()> fn = src.at(idx).action;
     close();
     if (fn)
         QTimer::singleShot(0, qApp, [fn]() { fn(); });

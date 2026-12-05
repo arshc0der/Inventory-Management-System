@@ -130,3 +130,124 @@ ims_overview.h/.cpp     Overview page + MiniBars chart
 ims_appearance.h/.cpp   Appearance & preferences dialog
 tools/generate_test_db.py   demo database generator
 ```
+
+---
+
+# Round 3 - Analytics dashboard, dark-mode charts, cleaner windows
+
+## Fixed from your screenshots
+* **Charts unreadable in dark mode** (light plot area, white text): chart views and plot areas are now transparent and themed (grid, axes, legend, accent-coloured series).
+* **Cut-off axis labels** ("Produ...", "20..."): category/date labels are angled and smaller so they fit.
+* **"Advance View" buttons removed** from every card and page. The Data Center page replaces them.
+
+## Overview = main analytics dashboard
+* KPI cards with **period-over-period change** (revenue and sales vs the previous 30 days)
+* **Revenue trend** (smooth area chart, hover tooltips, total / best day / daily average)
+* **Sales by category** (donut + legend)
+* **Order pipeline** (donut by status)
+* **Top products** and **Top customers** (bar lists)
+* **Stock health** (in stock / low / out of stock bar)
+* Stock alerts, recent activity and quick-action buttons
+All charts are drawn by IMS itself, follow the theme and accent colour, and animate in.
+
+## Whole-UI polish
+* Login: split-screen with a large brand panel, form centred with a maximum width, responsive when maximised.
+* Sign-up, forgot / reset password and other single-panel windows: content is shown as a centred sheet when the window is maximised instead of stretching edge to edge.
+* All dialogs use the same Carbon-style fields, buttons and spacing.
+
+## More controls (Ctrl+,)
+Corner style (Sharp / Soft / Round) and font family were added to theme, accent, density, text size and motion.
+
+---
+
+# Round 4 - New layouts for login and every form window
+
+The original `.ui` layouts for the screens below were replaced with new responsive designs.
+Every widget name the C++ code uses was kept, so behaviour is unchanged (a script verified
+that no referenced widget or auto-connected slot was lost).
+
+| Window | New design |
+| --- | --- |
+| **Login** | Split screen: brand panel (headline, three feature lines) + sign-in card (max 460 px, centred). Role switch is a clear "Switch to Admin / Employee login" button. Enter submits. Below 860 px wide the brand panel hides and the form fills the window. |
+| **Sign up (Register)** | Scrollable page with one centred card, logo picker + live business-name preview, two-column field grid (one column on narrow windows is handled by the scroll area), recovery PIN, show-passwords toggle. |
+| **Forgot / Reset password** | Clean single-card dialogs with role chip, short instructions and a full-width action button. |
+| **Add product / Add order** | Form card on the left, product/customer picker table on the right; both resize with the window. |
+| **Add promotion / adjustment / supplier / customer** | Centred form card, two columns when there are many fields. |
+| **Update / Delete (products, orders, sales, promotions, employees, permissions, admin)** | Title, a large picker area that fills the window, and the action button(s) at the bottom. |
+
+Not redesigned (kept as they were, but they get the global theme): Add sales (tabbed), Add employee (long permission form),
+discount checker, notification and activity windows.
+
+The original `.ui` files are kept in `docs/original_ui/` if you ever want to compare.
+
+---
+
+# Round 5 - Module dashboards, Reports & Tools, SVG branding
+
+## Every module page redesigned
+Products, Sales, Orders, Employees, Promotions, Stock adjustments and Activity now share one layout:
+**title + action buttons -> compact KPI tiles -> charts -> searchable records table with a details panel.**
+The old big cards are gone (the duplicated "Total Inventory Count..." text too). The Add / Update / Delete
+buttons call the same original code, so permission checks and dialogs are unchanged.
+The original pages still exist underneath; "Manage log entries" on the Activity page opens the original log manager.
+
+| Module | KPI tiles | Charts |
+| --- | --- | --- |
+| Products | products, units, stock value, out of stock, low stock, categories | stock value by category, top sellers, lowest stock |
+| Sales | sales, revenue, today, units, average sale, customers | revenue trend, revenue by category, top customers |
+| Orders | orders, pending, completed, cancelled, value, average | orders per day, pipeline, most ordered products |
+| Employees | total, active, inactive, departments, average salary, payroll (admin) | by department, by type, salary / headcount |
+| Promotions | total, active, upcoming, expired, average and best discount | campaign status, discount by promotion |
+| Adjustments | count, added, removed, net, products touched, today | per day, adds vs removals, top reasons |
+| Activity | events, users, today, sign-ins, exports | events per day, by action, by user |
+
+Numbers refresh when the window regains focus (after closing a dialog) and every 20 seconds.
+
+## Reports & Tools (new sidebar entry, F1)
+* **PDF and CSV reports:** inventory valuation, low stock and reorder list, sales (30 days), orders register, customer value.
+  PDFs are branded, paginated and include totals; every export is written to the audit log.
+* **Backup and restore (admin):** one-click consistent database backup; restore with a safety copy and validation.
+* **Keyboard shortcut reference** and **About**.
+
+## More
+* **Ctrl+K live search:** type 2+ letters to find products and customers and jump straight to them.
+* **Getting-started checklist** on the Overview for new workspaces (supplier, product, customer, sale, team member).
+* **SVG everywhere new:** logo (`resources/logo/logo.svg`), splash screen (`splash.svg`), and a grey/blue sidebar icon set.
+  The login brand mark and window icons are vectors; the old PNGs remain only as a splash fallback.
+
+---
+
+# Round 6 - Company-once sign-up, notification centre, analytics dashboard, avatars, team editor
+
+## 1. Register a company only once
+* No company yet: the login shows a "No company registered yet" note and the **Register your company** button.
+* Company exists: the button disappears; a **Workspace: <name>** badge and an **About this workspace** button
+  (company, address, administrator contact, and how to get an account) take its place.
+* After registering, returning to the login screen updates it immediately.
+
+## 2. Notification centre (modern)
+Cards with colour-coded risk / info, relative time ("5 min ago"), **Dismiss** and **Restore** per item,
+**Dismiss all**, filter chips with live counts (Unread / All / Risk / Info), empty state, and an unread tooltip on the sidebar.
+Dismissing marks as read, so history is kept and automatic alerts are not re-created.
+
+## 3. Team editor (Add employee / Update employee / Update permissions)
+One modern window replaces the old raw tables:
+* Searchable team list with avatars, status and role.
+* Personal, Job, Pay (administrators only) and Account cards; **Reset password** (temporary password with Copy button)
+  and **Unlock account**.
+* **Permissions:** six groups of switches with All / None per group and presets (No access, Viewer, Staff, Manager, Full access).
+* New employees get a generated temporary password and must change it at first sign-in.
+Only administrators can edit permissions.
+
+## 4. Dashboard = analytics
+New period selector (7 / 30 / 90 days) and:
+sparkline KPI tiles with change vs the previous period, **7-day revenue forecast** (linear trend), three **gauges**
+(stock health, orders completed, repeat customers), **sales calendar heatmap** (20 weeks), **ABC / Pareto analysis**,
+**weekly revenue by category** (stacked), **weekday x hour heatmap**, order volume, running-low list, revenue by weekday
+and customer mix. Every chart has hover tooltips and animates in.
+
+## 5. Settings: profile and avatars
+* New profile card at the top of Settings with a generated **human avatar** (SVG): 8 hair styles, 8 hair colours,
+  6 skin tones, 8 outfits, 10 backgrounds, 5 accessories, plus **Shuffle**, **Customize** and **Upload photo**.
+* The avatar also appears in the status bar and on the Overview. Choices are remembered per user.
+* Quick buttons: Appearance, Dark / light, Shortcuts & backup.
