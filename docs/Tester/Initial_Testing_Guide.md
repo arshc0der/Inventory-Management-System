@@ -34,15 +34,15 @@ This guide provides steps to set up and test the IMS (Inventory Management Syste
 2. Use the following credentials to log in:
    - **Email:** `test@test.com`
    - **Username:** `admin`
-   - **Password:** `adminUSA`
+   - **Password:** `Admin@123`
    - **Forget Pin:** `1234`
 3. Verify that you are logged in as the Admin user.
 
 #### Employee Login
 1. From the top navigation, switch to the Employee login page.
 2. Use the following temporary credentials to log in:
-   - **Email:** `roger@test.com`
-   - **Temporary Password:** `1450dee3`
+   - **Email:** `priya@northwind.test`
+   - **Temporary Password:** `Emp@12345`
 3. You may be prompted to set a new password. Set the password according to the instructions.
 
 ### 5. Switch Between Admin and Employee

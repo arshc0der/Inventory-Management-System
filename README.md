@@ -21,7 +21,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/arshc0der/Inventory-Management-System)](https://github.com/arshc0der/Inventory-Management-System/commits/main)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/arshc0der/Inventory-Management-System/main/preview/ims_banner.png" alt="IMS Banner" />
+  <img src="https://raw.githubusercontent.com/arshc0der/Inventory-Management-System/refs/heads/main/store-assets/IMS.png" />
 </p>
 
 ## 📥 **Download Stable Version**
