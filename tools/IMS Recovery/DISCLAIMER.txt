@@ -1,0 +1,51 @@
+IMS RECOVERY - DISCLAIMER AND TERMS OF USE
+Effective: 10 December 2026. Open-source software under the MIT License.
+Project: https://github.com/arshc0der/Inventory-Management-System
+
+Please read this before you use the tool.
+
+1. Who may use it
+   Only the owner of the computer and the IMS database, or a person the owner
+   has authorised. Accessing or changing accounts or data without permission is
+   not allowed and may be against the law.
+
+2. What it does
+   It changes the IMS database directly. It can reveal administrator details,
+   reset passwords and PINs, unlock and deactivate accounts, clear recovery
+   settings and replace the database from a backup.
+
+3. Use it only as a last resort
+   Try the recovery key or security questions in IMS first. Close IMS before
+   you start.
+
+4. Backups and records
+   The tool makes a backup before the first change, and records account changes
+   in the IMS audit log. Keep your own backup as well. Backup files contain your
+   business data and password hashes, so store them safely.
+
+5. What is recorded
+   When you open a database, the tool saves your name, your reason, the time,
+   the computer and system user name, the changes you make and, if a camera
+   works, a photo that you take on the check-in screen. IP and MAC addresses and a
+   hashed machine ID are saved too. This stays on this
+   computer. Nothing is sent over the internet by the tool. The administrator
+   can see it and is responsible for keeping or deleting it lawfully.
+
+6. Keep it away from other users
+   Do not install it on employee computers. Delete it or store it securely when
+   you have finished.
+
+7. No warranty
+   The tool is provided "as is", without warranty of any kind. To the extent the
+   law allows, the authors and publisher are not liable for data loss, business
+   interruption, misuse or any other damage that results from using it.
+
+8. Other copies
+   Copies or modified versions not released at the project address above are not
+   made or supported by us.
+
+9. Worldwide use
+   You must follow the laws that apply where you use the tool.
+
+By continuing, you confirm that you are authorised to use this tool and that you
+accept these terms.

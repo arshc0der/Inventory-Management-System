@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="logo.png">ims_recovery_logo_256.png</file>
+        <file alias="disclaimer">../DISCLAIMER.txt</file>
+        <file alias="privacy">../policies/PRIVACY.md</file>
+        <file alias="terms">../policies/TERMS.md</file>
+        <file alias="use">../policies/ACCEPTABLE_USE.md</file>
+        <file alias="retention">../policies/DATA_RETENTION.md</file>
+        <file alias="incident">../policies/INCIDENT_RESPONSE.md</file>
+        <file alias="security">../policies/SECURITY.md</file>
+    </qresource>
+</RCC>

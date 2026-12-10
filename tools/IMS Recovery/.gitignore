@@ -1,0 +1,6 @@
+*.db
+*.db-wal
+*.db-shm
+*.recovery-backup-*
+build/
+*.user
