@@ -1,4 +1,5 @@
 #include "register.h"
+#include "ims_recovery.h"
 #include "ui_register.h"
 #include <QString>
 #include <QMessageBox>
@@ -191,6 +192,8 @@ void Register::on_register_btn_clicked()
 
         if (db.commit()) {
             QMessageBox::information(this, "Register Success", "Registration Successful and Permissions Set.");
+            // new company: guide the administrator through recovery key + security questions right away
+            Recovery::onboardNewAdmin(this, userId);
         } else {
             db.rollback();
             qDebug() << "Failed to commit transaction:" << db.lastError().text();

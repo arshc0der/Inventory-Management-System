@@ -2,8 +2,11 @@
 #include "ims_charts.h"
 #include "ims_theme.h"
 #include "ims_fx.h"
+#include "ims_responsive.h"
 #include "ims_avatar.h"
 #include "globalfunctions.h"
+#include "ims_recovery.h"
+#include "ims_backup.h"
 
 #include <QLabel>
 #include <QFrame>
@@ -134,6 +137,7 @@ OverviewPage::OverviewPage(QWidget *parent)
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
 
     auto *content = new QWidget(scroll);
@@ -143,8 +147,11 @@ OverviewPage::OverviewPage(QWidget *parent)
     root->setSpacing(16);
 
     // ---- header + quick actions -----------------------------------------
-    auto *head = new QHBoxLayout;
-    head->setSpacing(14);
+    auto *head = new FlowRow(content, 920, 14);
+    auto *leftBox = new QWidget(content);
+    auto *left = new QHBoxLayout(leftBox);
+    left->setContentsMargins(0, 0, 0, 0);
+    left->setSpacing(14);
     {
         const QString user = GlobalFunctions::get_username();
         auto *av = new QLabel(content);
@@ -152,7 +159,7 @@ OverviewPage::OverviewPage(QWidget *parent)
         auto upd = [av, user]() { av->setPixmap(Avatar::pixmap(Avatar::load(user), 52, user)); };
         upd();
         connect(&AvatarNotifier::instance(), &AvatarNotifier::changed, av, upd);
-        head->addWidget(av);
+        left->addWidget(av);
     }
     auto *titles = new QVBoxLayout;
     titles->setSpacing(2);
@@ -162,7 +169,10 @@ OverviewPage::OverviewPage(QWidget *parent)
     m_subtitle->setProperty("role", "muted");
     titles->addWidget(title);
     titles->addWidget(m_subtitle);
-    head->addLayout(titles, 1);
+    left->addLayout(titles, 1);
+    head->addWidget(leftBox, 1);
+    auto *actionsBox = new QWidget(content);
+    auto *actions = new FlowLayout(actionsBox, 0, 8, 8);
 
     struct Act { const char *text; const char *key; bool primary; };
     const Act acts[] = {
@@ -177,9 +187,17 @@ OverviewPage::OverviewPage(QWidget *parent)
         b->setCursor(Qt::PointingHandCursor);
         const QString key = a.key;
         connect(b, &QPushButton::clicked, this, [this, key]() { emit actionRequested(key); });
-        head->addWidget(b);
+        actions->addWidget(b);
     }
-    root->addLayout(head);
+    head->addWidget(actionsBox, 0);
+    root->addWidget(head);
+
+    // ---- needs attention: account protection and backups (administrators) ---
+    {
+        m_secCard = makeCard(content, tr("Needs your attention"), tr("A few things that protect your business."), &m_secList);
+        m_secCard->setProperty("accent", "4");
+        root->addWidget(m_secCard);
+    }
 
     // ---- getting-started checklist (hidden once complete or dismissed) ----
     {
@@ -196,9 +214,7 @@ OverviewPage::OverviewPage(QWidget *parent)
     }
 
     // ---- KPI cards -------------------------------------------------------
-    auto *grid = new QGridLayout;
-    grid->setHorizontalSpacing(14);
-    grid->setVerticalSpacing(14);
+    auto *grid = new TileGrid(content, 230, 14);
     int idx = 0;
     auto kpi = [&](const QString &caption, const QString &hint, QLabel *&valueOut, QLabel **hintOut = nullptr) {
         auto *f = new QFrame(content);
@@ -219,7 +235,7 @@ OverviewPage::OverviewPage(QWidget *parent)
         if (hintOut)
             *hintOut = h;
         Fx::installHoverLift(f);
-        grid->addWidget(f, idx / 3, idx % 3);
+        grid->addWidget(f);
         ++idx;
     };
     kpi(tr("Revenue"),           tr("last 30 days"),        m_revenue, &m_revenueHint);
@@ -228,13 +244,10 @@ OverviewPage::OverviewPage(QWidget *parent)
     kpi(tr("Need attention"),    tr("low or out of stock"), m_attention);
     kpi(tr("Active promotions"), tr("running today"),       m_promos);
     kpi(tr("Stock value"),       tr("at unit price"),       m_stockValue);
-    for (int c = 0; c < 3; ++c)
-        grid->setColumnStretch(c, 1);
-    root->addLayout(grid);
+    root->addWidget(grid);
 
     // ---- trend + category ------------------------------------------------
-    auto *r2 = new QHBoxLayout;
-    r2->setSpacing(14);
+    auto *r2 = new FlowRow(content, 940, 14);
     {
         QFrame *f = makeCard(content, tr("Revenue trend"), tr("Daily revenue, last 30 days"));
         auto *v = qobject_cast<QVBoxLayout *>(f->layout());
@@ -251,11 +264,10 @@ OverviewPage::OverviewPage(QWidget *parent)
         qobject_cast<QVBoxLayout *>(f->layout())->addWidget(m_category, 1);
         r2->addWidget(f, 2);
     }
-    root->addLayout(r2);
+    root->addWidget(r2);
 
     // ---- orders + stock health + top products ----------------------------
-    auto *r3 = new QHBoxLayout;
-    r3->setSpacing(14);
+    auto *r3 = new FlowRow(content, 1040, 14);
     {
         QFrame *f = makeCard(content, tr("Order pipeline"), tr("All orders by status"));
         m_orders = new DonutChart(f);
@@ -270,7 +282,7 @@ OverviewPage::OverviewPage(QWidget *parent)
         QFrame *f = makeCard(content, tr("Top customers"), tr("By lifetime spend"), &m_customerList);
         r3->addWidget(f, 2);
     }
-    root->addLayout(r3);
+    root->addWidget(r3);
 
     // ---- stock health ----------------------------------------------------
     {
@@ -281,11 +293,10 @@ OverviewPage::OverviewPage(QWidget *parent)
     }
 
     // ---- alerts + activity ----------------------------------------------
-    auto *r4 = new QHBoxLayout;
-    r4->setSpacing(14);
+    auto *r4 = new FlowRow(content, 860, 14);
     r4->addWidget(makeCard(content, tr("Stock alerts"), tr("Lowest stock first"), &m_alertList), 1);
     r4->addWidget(makeCard(content, tr("Recent activity"), tr("Latest audit-log entries"), &m_activityList), 1);
-    root->addLayout(r4);
+    root->addWidget(r4);
     root->addStretch(1);
 
     refresh();
@@ -303,6 +314,48 @@ void OverviewPage::refresh()
         business = biz.value(0).toString();
     m_subtitle->setText(loc.toString(QDate::currentDate(), "dddd, d MMMM yyyy")
                         + (business.isEmpty() ? QString() : QString("   |   ") + business));
+
+    // attention card
+    {
+        clearLayout(m_secList);
+        int items = 0;
+        if (GlobalFunctions::is_admin()) {
+            auto addItem = [&](const QString &text, const QString &button, const QString &key) {
+                auto *w = new QWidget;
+                auto *h = new QHBoxLayout(w);
+                h->setContentsMargins(0, 3, 0, 3);
+                h->setSpacing(10);
+                auto *mark = new QLabel(QString(QChar(0x26A0)));
+                mark->setProperty("role", "chip-warn");
+                mark->setMinimumWidth(24);
+                mark->setAlignment(Qt::AlignCenter);
+                h->addWidget(mark);
+                h->addWidget(new QLabel(text), 1);
+                auto *b = new QPushButton(button);
+                b->setProperty("role", "primary");
+                b->setCursor(Qt::PointingHandCursor);
+                connect(b, &QPushButton::clicked, this, [this, key]() { emit actionRequested(key); });
+                h->addWidget(b);
+                m_secList->addWidget(w);
+                ++items;
+            };
+            const int adminId = Recovery::currentAdminId();
+            if (adminId >= 0) {
+                if (!Recovery::hasKey(adminId))
+                    addItem(tr("No recovery key yet. If you forget your username, email, password or PIN you could be locked out."),
+                            tr("Create recovery key"), "recovery_key");
+                if (Recovery::questions(adminId).isEmpty())
+                    addItem(tr("Security questions are not set. They are a second way to recover your account."),
+                            tr("Set questions"), "recovery_questions");
+            }
+            const int days = Backup::daysSinceLastBackup();
+            if (days < 0)
+                addItem(tr("There is no backup of your data yet."), tr("Back up now"), "backup_now");
+            else if (days >= 7)
+                addItem(tr("Your last backup was %1 days ago.").arg(days), tr("Back up now"), "backup_now");
+        }
+        m_secCard->setVisible(items > 0);
+    }
 
     // getting-started checklist
     {

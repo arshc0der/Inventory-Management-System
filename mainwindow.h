@@ -33,6 +33,7 @@ private slots:
 
     void on_pushButton_clicked();
     void on_company_info_btn_clicked();
+    void on_recover_btn_clicked();
 
     void on_login_btn_clicked();
 

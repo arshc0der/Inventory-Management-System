@@ -1,9 +1,16 @@
 #include "ims_tools.h"
 #include "ims_theme.h"
 #include "ims_toast.h"
+#include "ims_responsive.h"
+#include "ims_recovery.h"
+#include "ims_backup.h"
+#include "ims_version.h"
+#include "ims_whatsnew.h"
 #include "globalfunctions.h"
 
 #include <QLabel>
+#include <QCheckBox>
+#include <QStyle>
 #include <QFrame>
 #include <QPushButton>
 #include <QScrollArea>
@@ -231,6 +238,7 @@ ToolsPage::ToolsPage(QWidget *parent)
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
 
     auto *content = new QWidget(scroll);
@@ -307,7 +315,8 @@ ToolsPage::ToolsPage(QWidget *parent)
     m_dbInfo->setWordWrap(true);
     m_dbInfo->setTextInteractionFlags(Qt::TextSelectableByMouse);
     bb->addWidget(m_dbInfo);
-    auto *brow = new QHBoxLayout;
+    auto *browBox = new QWidget(content);
+    auto *brow = new FlowLayout(browBox, 0, 8, 8);
     auto *backup = new QPushButton(tr("Back up now"));
     auto *restore = new QPushButton(tr("Restore from backup"));
     auto *openFolder = new QPushButton(tr("Open data folder"));
@@ -317,8 +326,7 @@ ToolsPage::ToolsPage(QWidget *parent)
         b->setCursor(Qt::PointingHandCursor);
         brow->addWidget(b);
     }
-    brow->addStretch(1);
-    bb->addLayout(brow);
+    bb->addWidget(browBox);
     const bool admin = GlobalFunctions::is_admin();
     backup->setEnabled(admin);
     restore->setEnabled(admin);
@@ -332,9 +340,57 @@ ToolsPage::ToolsPage(QWidget *parent)
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(databasePath()).absolutePath()));
     });
 
+    {
+        m_autoBackup = new QCheckBox(tr("Back up automatically once a day (keeps the newest 7 in the backups folder)"), content);
+        m_autoBackup->setChecked(Backup::autoEnabled());
+        m_autoBackup->setEnabled(admin);
+        bb->addWidget(m_autoBackup);
+        m_lastBackup = new QLabel(content);
+        m_lastBackup->setProperty("role", "muted");
+        bb->addWidget(m_lastBackup);
+        auto *openBackups = new QPushButton(tr("Open backups folder"));
+        openBackups->setCursor(Qt::PointingHandCursor);
+        bb->addWidget(openBackups, 0, Qt::AlignLeft);
+        connect(m_autoBackup, &QCheckBox::toggled, this, [](bool on) { Backup::setAutoEnabled(on); });
+        connect(openBackups, &QPushButton::clicked, this, []() {
+            QDir().mkpath(Backup::folder());
+            QDesktopServices::openUrl(QUrl::fromLocalFile(Backup::folder()));
+        });
+    }
+
+    // ---- account recovery (administrators) ---------------------------------
+    {
+        QVBoxLayout *rb2 = nullptr;
+        root->addWidget(card(content, tr("Account recovery"),
+                             tr("Make sure nobody gets locked out. A recovery key and security questions let an administrator "
+                                "regain access if they forget the username, email, password or PIN."), &rb2));
+        m_recKey = new QLabel(content);
+        m_recQ = new QLabel(content);
+        rb2->addWidget(m_recKey);
+        rb2->addWidget(m_recQ);
+        auto *rrowBox = new QWidget(content);
+        auto *rrow = new FlowLayout(rrowBox, 0, 8, 8);
+        auto *genKey = new QPushButton(tr("Create recovery key"));
+        auto *setQ = new QPushButton(tr("Set security questions"));
+        auto *centre = new QPushButton(tr("Open recovery centre"));
+        auto *checkKey = new QPushButton(tr("Check my key"));
+        genKey->setProperty("role", "primary");
+        for (QPushButton *b : {genKey, setQ, checkKey, centre}) {
+            b->setCursor(Qt::PointingHandCursor);
+            b->setEnabled(GlobalFunctions::is_admin());
+            rrow->addWidget(b);
+        }
+        rb2->addWidget(rrowBox);
+        if (!GlobalFunctions::is_admin())
+            rb2->addWidget(new QLabel(tr("Only administrators can manage account recovery."), content));
+        connect(genKey, &QPushButton::clicked, this, [this]() { Recovery::runKeyWizard(this, Recovery::currentAdminId()); refresh(); });
+        connect(setQ, &QPushButton::clicked, this, [this]() { Recovery::runQuestionsWizard(this, Recovery::currentAdminId()); refresh(); });
+        connect(checkKey, &QPushButton::clicked, this, [this]() { Recovery::verifyOwnKey(this); });
+        connect(centre, &QPushButton::clicked, this, [this]() { RecoveryCenterDialog dlg(this); dlg.exec(); });
+    }
+
     // ---- shortcuts + about -----------------------------------------------
-    auto *two = new QHBoxLayout;
-    two->setSpacing(14);
+    auto *two = new FlowRow(content, 840, 14);
     {
         QVBoxLayout *sb = nullptr;
         QFrame *f = card(content, tr("Keyboard shortcuts"), QString(), &sb);
@@ -369,7 +425,7 @@ ToolsPage::ToolsPage(QWidget *parent)
         QFrame *f = card(content, tr("About IMS"), QString(), &ab);
         auto *l1 = new QLabel(tr("Inventory Management System"));
         l1->setProperty("role", "heading");
-        auto *l2 = new QLabel(tr("Qt %1  |  Widgets, SQL, Charts").arg(QString::fromLatin1(QT_VERSION_STR)));
+        auto *l2 = new QLabel(tr("Version %1   |   Qt %2").arg(QString::fromLatin1(IMS_VERSION), QString::fromLatin1(QT_VERSION_STR)));
         l2->setProperty("role", "muted");
         auto *l3 = new QLabel(tr("Role-based access, audit trail, analytics, reports, backup and restore."));
         l3->setProperty("role", "muted");
@@ -377,10 +433,15 @@ ToolsPage::ToolsPage(QWidget *parent)
         ab->addWidget(l1);
         ab->addWidget(l2);
         ab->addWidget(l3);
+        auto *whatsNew = new QPushButton(tr("What's new"));
+        whatsNew->setProperty("role", "ghost");
+        whatsNew->setCursor(Qt::PointingHandCursor);
+        connect(whatsNew, &QPushButton::clicked, this, [this]() { WhatsNew::show(this); });
+        ab->addWidget(whatsNew, 0, Qt::AlignLeft);
         ab->addStretch(1);
         two->addWidget(f, 1);
     }
-    root->addLayout(two);
+    root->addWidget(two);
     root->addStretch(1);
 
     refresh();
@@ -393,6 +454,25 @@ QString ToolsPage::databasePath() const
 
 void ToolsPage::refresh()
 {
+    if (m_lastBackup) {
+        const QDateTime t = Backup::lastBackup();
+        m_lastBackup->setText(t.isValid() ? tr("Last backup: %1").arg(QLocale().toString(t, "d MMM yyyy, hh:mm"))
+                                          : tr("Last backup: never"));
+    }
+    if (m_recKey) {
+        const int id = Recovery::currentAdminId();
+        QString created;
+        const bool key = id >= 0 && Recovery::hasKey(id, &created);
+        const bool qs = id >= 0 && !Recovery::questions(id).isEmpty();
+        m_recKey->setText(key ? tr("Recovery key:  created on %1").arg(created) : tr("Recovery key:  not created yet"));
+        m_recQ->setText(qs ? tr("Security questions:  set") : tr("Security questions:  not set"));
+        m_recKey->setProperty("role", key ? "chip-ok" : "chip-warn");
+        m_recQ->setProperty("role", qs ? "chip-ok" : "chip-warn");
+        for (QLabel *l : {m_recKey, m_recQ}) {
+            l->style()->unpolish(l);
+            l->style()->polish(l);
+        }
+    }
     const QFileInfo fi(databasePath());
     m_dbInfo->setText(tr("Database: %1   (%2 MB)").arg(QDir::toNativeSeparators(fi.absoluteFilePath()))
                           .arg(QString::number(fi.size() / 1048576.0, 'f', 2)));
@@ -419,7 +499,9 @@ void ToolsPage::backupDatabase()
         Toast::notify(this, tr("Backup failed: %1").arg(q.lastError().text()), Toast::Error);
         return;
     }
+    Backup::markBackup();
     GlobalFunctions::audit_logs("Backup", "Database backed up to " + QFileInfo(dest).fileName());
+    refresh();
     Toast::notify(this, tr("Backup saved: %1").arg(QFileInfo(dest).fileName()), Toast::Success, 4500);
 }
 

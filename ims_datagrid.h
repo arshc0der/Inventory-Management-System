@@ -62,6 +62,9 @@ public slots:
     void focusSearch();
     void setSearch(const QString &text);
 
+protected:
+    void resizeEvent(QResizeEvent *e) override;
+
 private:
     void applyFilters();
     void updateFooter();

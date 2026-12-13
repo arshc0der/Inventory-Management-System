@@ -31,8 +31,12 @@ public slots:
     void showDataset(const QString &id, const QString &search = QString());   // e.g. "orders"
     void refreshCurrent();
 
+protected:
+    void resizeEvent(QResizeEvent *e) override;
+
 private:
     void select(int row);
+    QWidget *m_side = nullptr;
 
     QListWidget *m_list = nullptr;
     QStackedWidget *m_stack = nullptr;

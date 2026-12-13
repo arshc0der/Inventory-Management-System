@@ -17,6 +17,12 @@ SOURCES += \
     ims_charts2.cpp \
     ims_modulepage.cpp \
     ims_tools.cpp \
+    ims_responsive.cpp \
+    ims_migrate.cpp \
+    ims_backup.cpp \
+    ims_autolock.cpp \
+    ims_whatsnew.cpp \
+    ims_recovery.cpp \
     ims_staff.cpp \
     ims_analytics.cpp \
     ims_avatar.cpp \
@@ -70,6 +76,13 @@ HEADERS += \
     ims_charts2.h \
     ims_modulepage.h \
     ims_tools.h \
+    ims_responsive.h \
+    ims_version.h \
+    ims_migrate.h \
+    ims_backup.h \
+    ims_autolock.h \
+    ims_whatsnew.h \
+    ims_recovery.h \
     ims_staff.h \
     ims_analytics.h \
     ims_avatar.h \

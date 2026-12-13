@@ -15,6 +15,7 @@
 #include <globalfunctions.h>
 #include <QDateTime>
 #include "ims_toast.h"
+#include "ims_recovery.h"
 #include "ims_fx.h"
 //animation
 #include <QGraphicsOpacityEffect>
@@ -95,6 +96,7 @@ void MainWindow::refreshCompanyInfo()
     ui->pushButton->setVisible(!hasCompany);
     ui->pushButton->setText(tr("Register your company"));
     ui->company_info_btn->setVisible(hasCompany);
+    ui->recover_btn->setVisible(hasCompany);          // nothing to recover before a company exists
 
     if (hasCompany) {
         ui->label_sub->setText(tr("Sign in to continue to your workspace."));
@@ -113,6 +115,12 @@ void MainWindow::refreshCompanyInfo()
     }
     ui->company_label->style()->unpolish(ui->company_label);
     ui->company_label->style()->polish(ui->company_label);
+}
+
+void MainWindow::on_recover_btn_clicked()
+{
+    RecoveryDialog dlg(this);
+    dlg.exec();
 }
 
 void MainWindow::on_company_info_btn_clicked()

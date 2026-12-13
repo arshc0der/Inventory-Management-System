@@ -30,12 +30,24 @@
 #include "ims_notifications.h"
 #include "ims_analytics.h"
 #include "ims_staff.h"
+#include "ims_recovery.h"
+#include "ims_migrate.h"
+#include "ims_backup.h"
+#include "ims_autolock.h"
+#include "ims_whatsnew.h"
+#include "ims_version.h"
 #include "add_supplier.h"
 #include "registercustomer.h"
 #include <QWindow>
 #include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QShortcut>
+#include <QResizeEvent>
+#include <QPointer>
+#include <QVariantAnimation>
+#include <QBoxLayout>
+#include <QScrollArea>
+#include <QDir>
 #include <QVBoxLayout>
 #include <QIcon>
 #include <QKeySequence>
@@ -1634,6 +1646,30 @@ void DashBoard::setupEnhancements()
         vbox->insertWidget(vbox->indexOf(datacenter_btn) + 1, tools_btn);
     }
 
+    // ---- sidebar: scrolls when the window is short, collapses to an icon rail when it is narrow ----
+    // The width is owned by the outer frame (the .ui gives it a fixed minimum of 200 px), so that is what we resize.
+    navOuter = sidebar->parentWidget();
+    if (navOuter) {
+        if (auto *box = qobject_cast<QBoxLayout *>(navOuter->layout())) {
+            const int at = box->indexOf(sidebar);
+            if (at >= 0) {
+                box->removeWidget(sidebar);
+                auto *navScroll = new QScrollArea(navOuter);
+                navScroll->setObjectName("navScroll");
+                navScroll->setFrameShape(QFrame::NoFrame);
+                navScroll->setWidgetResizable(true);
+                navScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                navScroll->setWidget(sidebar);
+                box->insertWidget(at, navScroll);
+            }
+        }
+        navExpandedWidth = qMax(220, navOuter->minimumWidth());
+        navOuter->setMinimumWidth(0);
+        navOuter->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+        navLastNarrow = width() < 1100;
+        applyNavCollapsed(navLastNarrow, false);
+    }
+
     connect(overview_btn, &QPushButton::clicked, this, [this, overviewIndex]() {
         if (GlobalFunctions::is_admin() || GlobalFunctions::hasPermission("dashboard_access")) {
             overview->refresh();
@@ -1810,6 +1846,11 @@ void DashBoard::setupEnhancements()
     hint->setProperty("ims_managed", true);
     sb->addWidget(hint);
 
+    {
+        auto *ver = new QLabel(QString("v%1   ").arg(QString::fromLatin1(IMS_VERSION)), sb);
+        ver->setProperty("ims_managed", true);
+        sb->addPermanentWidget(ver);
+    }
     clock_label = new QLabel(sb);
     clock_label->setProperty("ims_managed", true);   // keep digits out of the KPI styling
     sb->addPermanentWidget(clock_label);
@@ -1910,6 +1951,36 @@ void DashBoard::setupEnhancements()
 
     restyleCharts();
 
+    // ---- keep older databases current, lock, back up, remind --------------------
+    {
+        // Every sign-in: check that each table added by newer versions exists and create any that are missing.
+        const Migrate::Result mr = Migrate::run(true);
+        if (!mr.created.isEmpty()) {
+            QTimer::singleShot(900, this, [this]() {
+                Toast::notify(this, tr("Your database was updated for new features."), Toast::Info, 3500);
+            });
+        }
+
+        autoLock = new AutoLock(this);
+        auto *lockKey = new QShortcut(QKeySequence("Ctrl+L"), this);
+        connect(lockKey, &QShortcut::activated, autoLock, &AutoLock::lockNow);
+
+        if (GlobalFunctions::is_admin()) {
+            QTimer::singleShot(4000, this, [this]() {
+                if (!Backup::autoIfDue().isEmpty())
+                    Toast::notify(this, tr("Daily backup saved."), Toast::Success, 2500);
+                refreshCurrentPage();
+            });
+        }
+
+        // one after the other (never two dialogs stacked): what's new, then the recovery reminder
+        QTimer::singleShot(2200, this, [this]() {
+            WhatsNew::showIfNew(this);
+            Recovery::promptSetupIfNeeded(this);      // on every administrator sign-in until key + questions are set
+            refreshCurrentPage();
+        });
+    }
+
     // KPI roles are assigned when the window is first shown, so wait a beat.
     QTimer::singleShot(250, this, [this]() {
         Fx::countUpAll(ui->stackedWidget->currentWidget());
@@ -1975,6 +2046,8 @@ void DashBoard::showCommandPalette()
         cmds.append(CommandPalette::Command{QString("Open %1 (advanced view)").arg(QString::fromLatin1(ds[1])), "Data Center",
                                             [this, id]() { datacenter_btn->click(); datacenter->showDataset(id); }});
     }
+    cmds.append(CommandPalette::Command{"Lock screen", "Security", [this]() { if (autoLock) autoLock->lockNow(); }});
+    cmds.append(CommandPalette::Command{"Account recovery centre", "Admin", [this]() { handleModuleAction("recovery_center"); }});
     cmds.append(CommandPalette::Command{"Keyboard shortcuts & help", "Help", [this]() { tools_btn->click(); }});
     cmds.append(CommandPalette::Command{"Appearance & preferences", "Appearance", [this]() { showAppearance(); }});
     cmds.append(CommandPalette::Command{"Toggle sidebar", "Appearance", [this]() { toggleSidebar(); }});
@@ -2033,33 +2106,25 @@ void DashBoard::showAppearance()
     dlg.exec();
 }
 
-void DashBoard::toggleSidebar()
+void DashBoard::applyNavCollapsed(bool collapsed, bool animate)
 {
-    QWidget *sidebar = ui->product_btn->parentWidget();
-    if (!sidebar)
+    if (!navOuter)
         return;
+    navCollapsed = collapsed;
 
     const QList<QPushButton *> navs = {
         ui->dashboard_btn, ui->product_btn, ui->supplier_btn, ui->orders_btn,
         ui->adjust_stock_btn, ui->notification_btn, ui->activity_btn,
         ui->promotion_btn, ui->users_btn, ui->settings_btn, overview_btn, explorer_btn, datacenter_btn, tools_btn
     };
-
-    if (!navCollapsed) {
-        navOrigWidth = sidebar->width();
-        navOrigMin = sidebar->minimumWidth();
-        navOrigMax = sidebar->maximumWidth();
-    }
-    navCollapsed = !navCollapsed;
-
     for (QPushButton *b : navs) {
         if (!b)
             continue;
-        if (navCollapsed) {
-            if (!b->property("ims_text").isValid()) {
-                b->setProperty("ims_text", b->text());
-                b->setProperty("ims_minw", b->minimumWidth());
-            }
+        if (!b->property("ims_text").isValid()) {
+            b->setProperty("ims_text", b->text());
+            b->setProperty("ims_minw", b->minimumWidth());
+        }
+        if (collapsed) {
             b->setText(QString());
             b->setMinimumWidth(0);
             b->setToolTip(b->property("ims_text").toString());
@@ -2068,28 +2133,46 @@ void DashBoard::toggleSidebar()
             b->setMinimumWidth(b->property("ims_minw").toInt());
             b->setToolTip(QString());
         }
+        b->setProperty("collapsed", collapsed);
+        ThemeManager::repolish(b);
     }
 
-    const int target = navCollapsed ? 76 : navOrigWidth;
-    sidebar->setMinimumWidth(0);
-
-    auto *a = new QPropertyAnimation(sidebar, "maximumWidth", sidebar);
-    a->setDuration(ThemeManager::instance().animationsEnabled() ? 220 : 0);
-    a->setStartValue(sidebar->width());
+    const int target = collapsed ? 72 : navExpandedWidth;
+    if (!animate || !ThemeManager::instance().animationsEnabled() || !isVisible()) {
+        navOuter->setFixedWidth(target);
+        return;
+    }
+    auto *a = new QVariantAnimation(this);
+    a->setDuration(200);
+    a->setStartValue(navOuter->width());
     a->setEndValue(target);
     a->setEasingCurve(QEasingCurve::OutCubic);
-    const bool collapsed = navCollapsed;
-    const int origMin = navOrigMin;
-    const int origMax = navOrigMax;
-    connect(a, &QPropertyAnimation::finished, sidebar, [sidebar, collapsed, origMin, origMax, target]() {
-        if (collapsed) {
-            sidebar->setMinimumWidth(target);
-        } else {
-            sidebar->setMinimumWidth(origMin);
-            sidebar->setMaximumWidth(origMax);
-        }
+    QPointer<QWidget> outer = navOuter;
+    connect(a, &QVariantAnimation::valueChanged, this, [outer](const QVariant &v) {
+        if (outer)
+            outer->setFixedWidth(v.toInt());
     });
     a->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
+void DashBoard::toggleSidebar()
+{
+    navUserSet = true;                          // the person chose; stay out of the way until the window size class changes
+    applyNavCollapsed(!navCollapsed, true);
+}
+
+// Small windows get the icon rail automatically; large windows get the full sidebar back.
+void DashBoard::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    if (!navOuter)
+        return;
+    const bool narrow = event->size().width() < 1100;
+    if (narrow != navLastNarrow) {
+        navLastNarrow = narrow;
+        navUserSet = false;
+        applyNavCollapsed(narrow, true);
+    }
 }
 
 
@@ -2153,6 +2236,29 @@ void DashBoard::handleModuleAction(const QString &key)
             dlg.exec();
         } else {
             Toast::notify(this, tr("Only administrators can change permissions."), Toast::Warning);
+        }
+    }
+    else if (key == "recovery_key") {
+        Recovery::runKeyWizard(this, Recovery::currentAdminId());
+    } else if (key == "recovery_questions") {
+        Recovery::runQuestionsWizard(this, Recovery::currentAdminId());
+    } else if (key == "backup_now") {
+        QDir().mkpath(Backup::folder());
+        const QString path = Backup::folder() + "/ims_manual_" + QDateTime::currentDateTime().toString("yyyyMMdd_HHmm") + ".db";
+        QString err;
+        if (Backup::create(path, &err)) {
+            Backup::markBackup();
+            Toast::notify(this, tr("Backup saved to the backups folder."), Toast::Success, 3000);
+        } else {
+            Toast::notify(this, tr("Backup failed: %1").arg(err), Toast::Error);
+        }
+    }
+    else if (key == "recovery_center") {
+        if (GlobalFunctions::is_admin()) {
+            RecoveryCenterDialog dlg(this);
+            dlg.exec();
+        } else {
+            Toast::notify(this, tr("Only administrators can open the recovery centre."), Toast::Warning);
         }
     }
     else if (key == "add_promotion")     on_add_promotion_btn_clicked();

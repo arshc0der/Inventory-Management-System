@@ -1,6 +1,8 @@
 #include "ims_datagrid.h"
 #include "ims_theme.h"
 #include "ims_fx.h"
+#include "ims_responsive.h"
+#include <QResizeEvent>
 #include "ims_toast.h"
 #include "globalfunctions.h"
 
@@ -136,8 +138,7 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent, bool compact)
 
     // ---- KPI strip -------------------------------------------------------
     if (!compact && !m_spec.stats.isEmpty()) {
-        auto *strip = new QHBoxLayout;
-        strip->setSpacing(14);
+        auto *strip = new TileGrid(this, 170, 14);
         for (const GridStat &st : m_spec.stats) {
             auto *card = new QFrame(this);
             card->setProperty("role", "card");
@@ -151,47 +152,53 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent, bool compact)
             v->addWidget(cap);
             v->addWidget(val);
             Fx::installHoverLift(card);
-            strip->addWidget(card, 1);
+            strip->addWidget(card);
             m_statLabels << val;
         }
-        root->addLayout(strip);
+        root->addWidget(strip);
     }
 
     // ---- toolbar ---------------------------------------------------------
-    auto *bar = new QHBoxLayout;
-    bar->setSpacing(10);
+    auto *bar = new FlowRow(this, 780, 10);
+    auto *leftBox = new QWidget(this);
+    auto *leftL = new QHBoxLayout(leftBox);
+    leftL->setContentsMargins(0, 0, 0, 0);
+    leftL->setSpacing(10);
+    auto *rightBox = new QWidget(this);
+    auto *rightL = new FlowLayout(rightBox, 0, 8, 8);
 
     m_search = new QLineEdit(this);
     m_search->setPlaceholderText(tr("Search every column   (Ctrl+F)"));
     m_search->setClearButtonEnabled(true);
-    m_search->setMinimumWidth(280);
-    bar->addWidget(m_search, 2);
+    m_search->setMinimumWidth(160);
+    leftL->addWidget(m_search, 2);
 
     if (m_statusColumn >= 0) {
         m_status = new QComboBox(this);
-        m_status->setMinimumWidth(170);
-        bar->addWidget(m_status, 1);
+        m_status->setMinimumWidth(120);
+        leftL->addWidget(m_status, 1);
     }
-    bar->addStretch(1);
 
     auto *colBtn = new QPushButton(tr("Columns"), this);
     auto *colMenu = new QMenu(colBtn);
     colBtn->setMenu(colMenu);
-    bar->addWidget(colBtn);
+    rightL->addWidget(colBtn);
 
     m_detailBtn = new QPushButton(tr("Details"), this);
     m_detailBtn->setCheckable(true);
     m_detailBtn->setChecked(true);
-    bar->addWidget(m_detailBtn);
+    rightL->addWidget(m_detailBtn);
 
     auto *refreshBtn = new QPushButton(tr("Refresh"), this);
     auto *exportBtn = new QPushButton(tr("Export CSV"), this);
     exportBtn->setProperty("role", "primary");
-    bar->addWidget(refreshBtn);
-    bar->addWidget(exportBtn);
+    rightL->addWidget(refreshBtn);
+    rightL->addWidget(exportBtn);
     for (QPushButton *b : {colBtn, m_detailBtn, refreshBtn, exportBtn})
         b->setCursor(Qt::PointingHandCursor);
-    root->addLayout(bar);
+    bar->addWidget(leftBox, 1);
+    bar->addWidget(rightBox, 0);
+    root->addWidget(bar);
 
     // ---- table + detail panel -------------------------------------------
     m_model = new QStandardItemModel(0, m_spec.columns.size(), this);
@@ -266,7 +273,7 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent, bool compact)
     connect(m_search, &QLineEdit::textChanged, this, [this]() { applyFilters(); });
     if (m_status)
         connect(m_status, &QComboBox::currentIndexChanged, this, [this]() { applyFilters(); });
-    connect(m_detailBtn, &QPushButton::toggled, this, [this](bool on) { m_detailCard->setVisible(on); });
+    connect(m_detailBtn, &QPushButton::toggled, this, [this](bool on) { m_detailCard->setVisible(on && width() >= 900); });
     connect(refreshBtn, &QPushButton::clicked, this, [this]() {
         refresh();
         Toast::notify(this, tr("%1 refreshed").arg(m_spec.title), Toast::Info, 1600);
@@ -290,6 +297,14 @@ DataGrid::DataGrid(const GridSpec &spec, QWidget *parent, bool compact)
 void DataGrid::setSearch(const QString &text)
 {
     m_search->setText(text);
+}
+
+void DataGrid::resizeEvent(QResizeEvent *e)
+{
+    QWidget::resizeEvent(e);
+    const bool wide = e->size().width() >= 900;          // the details panel needs room beside the table
+    m_detailBtn->setVisible(wide);
+    m_detailCard->setVisible(wide && m_detailBtn->isChecked());
 }
 
 void DataGrid::focusSearch()

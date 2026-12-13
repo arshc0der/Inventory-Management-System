@@ -26,10 +26,13 @@ public slots:
     void refresh();
 
 signals:
-    // keys: add_product, add_sale, add_order, adjust_stock, inventory, datacenter, appearance
+    // keys: add_product, add_sale, add_order, adjust_stock, inventory, datacenter, appearance,
+    //       recovery_key, recovery_questions, backup_now
     void actionRequested(const QString &key);
 
 private:
+    QFrame *m_secCard = nullptr;              // "Needs your attention" card (recovery / backup)
+    QVBoxLayout *m_secList = nullptr;
     QFrame *m_onboard = nullptr;
     QVBoxLayout *m_onboardList = nullptr;
     QLabel *m_subtitle = nullptr;

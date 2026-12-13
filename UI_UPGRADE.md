@@ -251,3 +251,41 @@ and customer mix. Every chart has hover tooltips and animates in.
   6 skin tones, 8 outfits, 10 backgrounds, 5 accessories, plus **Shuffle**, **Customize** and **Upload photo**.
 * The avatar also appears in the status bar and on the Overview. Choices are remembered per user.
 * Quick buttons: Appearance, Dark / light, Shortcuts & backup.
+
+---
+
+# Round 7 - Account recovery (v6.1.0)
+
+* **Recover your account** on the login screen: prove identity with a **recovery key** or **security questions**, see the
+  username and email, set a new password and PIN, unlock the account.
+* **Reports > Account recovery** (administrators): create the recovery key, set security questions, open the recovery centre.
+  A reminder appears at first sign-in until a key exists.
+* **Recovery centre** (Users page, palette, Reports): look up employee login emails, reset passwords, unlock accounts.
+* **`tools/ims_recovery.py`**: separate last-resort tool for when nothing else is available.
+* Two tables (`recovery_keys`, `recovery_questions`) are created automatically the first time they are needed; no existing table is changed.
+See `docs/Account_Recovery.md`.
+
+---
+
+# Round 8 - Self-updating database, onboarding, auto-lock, daily backups (v6.2.0)
+
+* **Migration (`ims_migrate.*`)**: at start-up and on every sign-in IMS checks that each table added after the original schema
+  exists and creates the missing ones (`ims_meta`, `recovery_keys`, `recovery_questions`). Safe to run repeatedly; logged in the audit trail.
+* **Recovery reminders**: shown on every administrator sign-in until a recovery key and security questions both exist; a
+  "Needs your attention" card on the Overview; onboarding right after company registration.
+* **Auto-lock (`ims_autolock.*`)**: locks after inactivity (Appearance > Security, default 30 min) or with Ctrl+L; needs the password to unlock; 5 wrong tries close IMS.
+* **Daily backups (`ims_backup.*`)**: automatic, once a day, newest 7 kept in a `backups` folder beside the database; on by default, switch in Reports.
+* **Check my recovery key**, **What's new** dialog, version shown in the status bar and About.
+
+---
+
+# Round 9 - Responsive layout (v6.2.1)
+
+* **Sidebar:** collapses to a 72 px icon rail automatically when the window is narrower than 1100 px and expands again on wide
+  windows; `Ctrl+B` / the status-bar button still toggle it by hand. It now **scrolls vertically** when the window is short.
+  (Root cause of the old "Sidebar" button doing nothing visible: the width is owned by the outer frame, which the .ui fixed at 200 px.)
+* **Pages reflow instead of scrolling sideways** (`ims_responsive.*`): `FlowLayout` wraps button rows and filter chips,
+  `FlowRow` places cards side by side on wide windows and stacks them on narrow ones, `TileGrid` chooses the number of KPI-tile
+  columns from the available width. Applied to Overview, Dashboard, every module page, Data Center, Inventory, Notifications and Reports.
+* Page-level horizontal scroll bars are switched off; wide tables keep their own scroll bar.
+* The record-details panel hides itself below 900 px, and the Data Center list narrows on small windows.

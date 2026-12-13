@@ -3,6 +3,7 @@
 #include "ims_datagrid.h"
 #include "ims_datacenter.h"
 #include "ims_theme.h"
+#include "ims_responsive.h"
 #include "ims_fx.h"
 #include "globalfunctions.h"
 
@@ -182,7 +183,8 @@ ModuleSpec moduleSpec(const QString &id)
     } else if (id == "employees") {
         m.title = "Employees"; m.subtitle = "Team size, structure and access."; m.gridId = "employees";
         m.actions = {A("Add employee", "add_emp", "primary"), A("Update employee", "update_employee"),
-                     A("Delete employee", "delete_employee", "danger"), A("Update permissions", "update_permission")};
+                     A("Delete employee", "delete_employee", "danger"), A("Update permissions", "update_permission"),
+                     A("Recovery centre", "recovery_center")};
         m.tiles = {T("Employees", "SELECT COUNT(*) FROM employees"),
                    T("Active", "SELECT COUNT(*) FROM employees WHERE is_active = 1"),
                    T("Inactive", "SELECT COUNT(*) FROM employees WHERE is_active = 0"),
@@ -267,6 +269,7 @@ ModulePage::ModulePage(const ModuleSpec &spec, QWidget *parent)
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
 
     auto *content = new QWidget(scroll);
@@ -276,9 +279,10 @@ ModulePage::ModulePage(const ModuleSpec &spec, QWidget *parent)
     root->setSpacing(16);
 
     // ---- header: title + actions ----------------------------------------
-    auto *head = new QHBoxLayout;
-    head->setSpacing(8);
-    auto *titles = new QVBoxLayout;
+    auto *head = new FlowRow(content, 820, 12);
+    auto *titlesBox = new QWidget(content);
+    auto *titles = new QVBoxLayout(titlesBox);
+    titles->setContentsMargins(0, 0, 0, 0);
     titles->setSpacing(2);
     auto *title = new QLabel(m_spec.title, content);
     title->setProperty("role", "title");
@@ -286,7 +290,9 @@ ModulePage::ModulePage(const ModuleSpec &spec, QWidget *parent)
     sub->setProperty("role", "muted");
     titles->addWidget(title);
     titles->addWidget(sub);
-    head->addLayout(titles, 1);
+    head->addWidget(titlesBox, 1);
+    auto *actionsBox = new QWidget(content);
+    auto *actions = new FlowLayout(actionsBox, 0, 8, 8);
     for (const ModuleAction &a : m_spec.actions) {
         auto *b = new QPushButton(a.text, content);
         if (!a.role.isEmpty())
@@ -294,15 +300,13 @@ ModulePage::ModulePage(const ModuleSpec &spec, QWidget *parent)
         b->setCursor(Qt::PointingHandCursor);
         const QString key = a.key;
         connect(b, &QPushButton::clicked, this, [this, key]() { emit actionRequested(key); });
-        head->addWidget(b);
+        actions->addWidget(b);
     }
-    root->addLayout(head);
+    head->addWidget(actionsBox, 0);
+    root->addWidget(head);
 
     // ---- KPI tiles -------------------------------------------------------
-    auto *grid = new QGridLayout;
-    grid->setHorizontalSpacing(12);
-    grid->setVerticalSpacing(12);
-    const int cols = (m_spec.tiles.size() <= 4) ? m_spec.tiles.size() : 3;
+    auto *grid = new TileGrid(content, 190, 12);
     for (int i = 0; i < m_spec.tiles.size(); ++i) {
         const ModuleTile &t = m_spec.tiles.at(i);
         auto *f = new QFrame(content);
@@ -324,16 +328,13 @@ ModulePage::ModulePage(const ModuleSpec &spec, QWidget *parent)
         }
         Fx::installHoverLift(f);
         m_tileValues << val;
-        grid->addWidget(f, i / qMax(1, cols), i % qMax(1, cols));
+        grid->addWidget(f);
     }
-    for (int c = 0; c < qMax(1, cols); ++c)
-        grid->setColumnStretch(c, 1);
-    root->addLayout(grid);
+    root->addWidget(grid);
 
     // ---- charts ----------------------------------------------------------
     if (!m_spec.charts.isEmpty()) {
-        auto *row = new QHBoxLayout;
-        row->setSpacing(14);
+        auto *row = new FlowRow(content, 980, 14);
         for (const ModuleChart &c : m_spec.charts) {
             ChartRef ref;
             ref.spec = c;
@@ -356,7 +357,7 @@ ModulePage::ModulePage(const ModuleSpec &spec, QWidget *parent)
             row->addWidget(card, c.stretch);
             m_charts << ref;
         }
-        root->addLayout(row);
+        root->addWidget(row);
     }
 
     // ---- records table ---------------------------------------------------

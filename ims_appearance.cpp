@@ -1,5 +1,6 @@
 #include "ims_appearance.h"
 #include "ims_theme.h"
+#include "ims_autolock.h"
 
 #include <QPushButton>
 #include <QSlider>
@@ -174,6 +175,19 @@ AppearanceDialog::AppearanceDialog(QWidget *parent)
     root->addWidget(m_motion);
     connect(m_motion, &QCheckBox::toggled, this,
             [](bool on) { ThemeManager::instance().setAnimationsEnabled(on); });
+
+    // ---- security: auto-lock ---------------------------------------------
+    root->addSpacing(6);
+    root->addWidget(caption(tr("SECURITY"), this));
+    auto *lockBox = new QComboBox(this);
+    lockBox->addItem(tr("Never lock automatically"), 0);
+    for (int m : {5, 10, 15, 30, 60})
+        lockBox->addItem(tr("Lock after %1 minutes of inactivity").arg(m), m);
+    const int curMin = AutoLock::minutes();
+    const int li = lockBox->findData(curMin);
+    lockBox->setCurrentIndex(li >= 0 ? li : 0);
+    root->addWidget(lockBox);
+    connect(lockBox, &QComboBox::currentIndexChanged, this, [lockBox]() { AutoLock::setMinutes(lockBox->currentData().toInt()); });
 
     // ---- footer ----------------------------------------------------------
     root->addSpacing(12);

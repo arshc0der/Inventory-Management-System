@@ -2,6 +2,7 @@
 #include "DatabaseManager.h"  // Singleton database connection
 #include "DatabaseSchema.h"    // Database schema management
 #include "ims_theme.h"         // design system (themes, animations)
+#include "ims_migrate.h"       // keeps older databases up to date
 
 #include <QApplication>
 #include <QMessageBox>
@@ -71,6 +72,10 @@ int main(int argc, char *argv[])
 
     // Initialize database schema (create tables if needed)
     DatabaseSchema::initializeDatabase();
+
+    // Older installations lack the tables added by newer versions: check and create what is missing.
+    splash->showMessage("Updating database...", Qt::AlignBottom | Qt::AlignRight, Qt::white);
+    Migrate::run(true);
 
     // Check if the 'users' table exists (optional validation)
     QSqlQuery query;

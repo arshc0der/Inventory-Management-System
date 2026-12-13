@@ -3,6 +3,7 @@
 #include "ims_charts2.h"
 #include "ims_theme.h"
 #include "ims_fx.h"
+#include "ims_responsive.h"
 
 #include <QLabel>
 #include <QFrame>
@@ -136,6 +137,7 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
 
     auto *content = new QWidget(scroll);
@@ -145,9 +147,10 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
     root->setSpacing(16);
 
     // ---- header ----------------------------------------------------------
-    auto *head = new QHBoxLayout;
-    head->setSpacing(10);
-    auto *titles = new QVBoxLayout;
+    auto *head = new FlowRow(content, 760, 10);
+    auto *titlesBox = new QWidget(content);
+    auto *titles = new QVBoxLayout(titlesBox);
+    titles->setContentsMargins(0, 0, 0, 0);
     titles->setSpacing(2);
     auto *title = new QLabel(tr("Dashboard"), content);
     title->setProperty("role", "title");
@@ -155,7 +158,9 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
     sub->setProperty("role", "muted");
     titles->addWidget(title);
     titles->addWidget(sub);
-    head->addLayout(titles, 1);
+    head->addWidget(titlesBox, 1);
+    auto *controlsBox = new QWidget(content);
+    auto *controls = new FlowLayout(controlsBox, 0, 8, 8);
     m_period = new QComboBox(content);
     m_period->addItem(tr("Last 7 days"), 7);
     m_period->addItem(tr("Last 30 days"), 30);
@@ -164,13 +169,13 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
     m_period->setMinimumWidth(150);
     auto *refreshBtn = new QPushButton(tr("Refresh"), content);
     refreshBtn->setCursor(Qt::PointingHandCursor);
-    head->addWidget(m_period);
-    head->addWidget(refreshBtn);
-    root->addLayout(head);
+    controls->addWidget(m_period);
+    controls->addWidget(refreshBtn);
+    head->addWidget(controlsBox, 0);
+    root->addWidget(head);
 
     // ---- KPI tiles with sparklines --------------------------------------
-    auto *tiles = new QHBoxLayout;
-    tiles->setSpacing(12);
+    auto *tiles = new TileGrid(content, 200, 12);
     const QString names[] = {tr("Revenue"), tr("Orders"), tr("Units sold"), tr("Average sale")};
     for (int i = 0; i < 4; ++i) {
         auto *f = new QFrame(content);
@@ -192,14 +197,13 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
         v->addWidget(t.delta);
         v->addWidget(t.spark);
         Fx::installHoverLift(f);
-        tiles->addWidget(f, 1);
+        tiles->addWidget(f);
         m_tiles << t;
     }
-    root->addLayout(tiles);
+    root->addWidget(tiles);
 
     // ---- forecast + gauges ----------------------------------------------
-    auto *r2 = new QHBoxLayout;
-    r2->setSpacing(14);
+    auto *r2 = new FlowRow(content, 940, 14);
     {
         QVBoxLayout *b = nullptr;
         QFrame *f = card(content, tr("Revenue forecast"), tr("Last 30 days plus a 7-day trend projection"), &b);
@@ -223,7 +227,7 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
         b->addLayout(row, 1);
         r2->addWidget(f, 2);
     }
-    root->addLayout(r2);
+    root->addWidget(r2);
 
     // ---- sales calendar --------------------------------------------------
     {
@@ -235,8 +239,7 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
     }
 
     // ---- pareto + stacked -----------------------------------------------
-    auto *r4 = new QHBoxLayout;
-    r4->setSpacing(14);
+    auto *r4 = new FlowRow(content, 980, 14);
     {
         QVBoxLayout *b = nullptr;
         QFrame *f = card(content, tr("ABC analysis (Pareto)"), tr("Top 20 products by revenue and their cumulative share"), &b);
@@ -251,11 +254,10 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
         b->addWidget(m_stacked, 1);
         r4->addWidget(f, 2);
     }
-    root->addLayout(r4);
+    root->addWidget(r4);
 
     // ---- hour heatmap + order trend --------------------------------------
-    auto *r5 = new QHBoxLayout;
-    r5->setSpacing(14);
+    auto *r5 = new FlowRow(content, 900, 14);
     {
         QVBoxLayout *b = nullptr;
         QFrame *f = card(content, tr("When customers buy"), tr("Revenue by weekday and hour of day"), &b);
@@ -270,11 +272,10 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
         b->addWidget(m_orderTrend, 1);
         r5->addWidget(f, 2);
     }
-    root->addLayout(r5);
+    root->addWidget(r5);
 
     // ---- three small cards -------------------------------------------------
-    auto *r6 = new QHBoxLayout;
-    r6->setSpacing(14);
+    auto *r6 = new FlowRow(content, 1000, 14);
     {
         QVBoxLayout *b = nullptr;
         QFrame *f = card(content, tr("Running low"), tr("Stock against the minimum level"), &b);
@@ -302,7 +303,7 @@ AnalyticsPage::AnalyticsPage(QWidget *parent)
         b->addWidget(m_customers, 1);
         r6->addWidget(f, 1);
     }
-    root->addLayout(r6);
+    root->addWidget(r6);
     root->addStretch(1);
 
     connect(m_period, &QComboBox::currentIndexChanged, this, [this]() { refresh(); });

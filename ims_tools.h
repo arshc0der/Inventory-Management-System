@@ -4,6 +4,7 @@
 #include <QWidget>
 
 class QLabel;
+class QCheckBox;
 
 /*
  * ToolsPage - "Reports & Tools"
@@ -26,6 +27,10 @@ private:
     QString databasePath() const;
 
     QLabel *m_dbInfo = nullptr;
+    QLabel *m_recKey = nullptr;
+    QLabel *m_recQ = nullptr;
+    QLabel *m_lastBackup = nullptr;
+    QCheckBox *m_autoBackup = nullptr;
 };
 
 #endif // IMS_TOOLS_H

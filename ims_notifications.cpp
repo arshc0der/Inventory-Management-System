@@ -2,6 +2,7 @@
 #include "ims_theme.h"
 #include "ims_toast.h"
 #include "ims_fx.h"
+#include "ims_responsive.h"
 #include "globalfunctions.h"
 
 #include <QLabel>
@@ -63,6 +64,7 @@ NotificationsPage::NotificationsPage(QWidget *parent)
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
 
     auto *content = new QWidget(scroll);
@@ -72,8 +74,10 @@ NotificationsPage::NotificationsPage(QWidget *parent)
     root->setSpacing(14);
 
     // ---- header ----------------------------------------------------------
-    auto *head = new QHBoxLayout;
-    auto *titles = new QVBoxLayout;
+    auto *head = new FlowRow(content, 640, 10);
+    auto *titlesBox = new QWidget(content);
+    auto *titles = new QVBoxLayout(titlesBox);
+    titles->setContentsMargins(0, 0, 0, 0);
     titles->setSpacing(2);
     auto *title = new QLabel(tr("Notifications"), content);
     title->setProperty("role", "title");
@@ -81,20 +85,23 @@ NotificationsPage::NotificationsPage(QWidget *parent)
     m_summary->setProperty("role", "muted");
     titles->addWidget(title);
     titles->addWidget(m_summary);
-    head->addLayout(titles, 1);
+    head->addWidget(titlesBox, 1);
+    auto *headBtnBox = new QWidget(content);
+    auto *headBtns = new FlowLayout(headBtnBox, 0, 8, 8);
 
     auto *refreshBtn = new QPushButton(tr("Refresh"), content);
     m_dismissAll = new QPushButton(tr("Dismiss all"), content);
     m_dismissAll->setProperty("role", "primary");
     refreshBtn->setCursor(Qt::PointingHandCursor);
     m_dismissAll->setCursor(Qt::PointingHandCursor);
-    head->addWidget(refreshBtn);
-    head->addWidget(m_dismissAll);
-    root->addLayout(head);
+    headBtns->addWidget(refreshBtn);
+    headBtns->addWidget(m_dismissAll);
+    head->addWidget(headBtnBox, 0);
+    root->addWidget(head);
 
     // ---- filter chips ----------------------------------------------------
-    auto *chips = new QHBoxLayout;
-    chips->setSpacing(8);
+    auto *chipsBox = new QWidget(content);
+    auto *chips = new FlowLayout(chipsBox, 0, 8, 8);
     m_chipUnread = chip(tr("Unread"), content);
     m_chipAll    = chip(tr("All"), content);
     m_chipRisk   = chip(tr("Risk"), content);
@@ -104,9 +111,8 @@ NotificationsPage::NotificationsPage(QWidget *parent)
         group->addButton(b);
         chips->addWidget(b);
     }
-    chips->addStretch(1);
     m_chipUnread->setChecked(true);
-    root->addLayout(chips);
+    root->addWidget(chipsBox);
 
     // ---- list ------------------------------------------------------------
     auto *holder = new QWidget(content);

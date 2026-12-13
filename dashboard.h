@@ -34,6 +34,7 @@ class OverviewPage;
 class DataCenter;
 class ModulePage;
 class ToolsPage;
+class AutoLock;
 class AnalyticsPage;
 class NotificationsPage;
 class QPushButton;
@@ -49,6 +50,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void on_dashboard_btn_clicked();
@@ -138,6 +140,11 @@ private:
     void restyleCharts();
     void showAppearance();
     void toggleSidebar();
+    void applyNavCollapsed(bool collapsed, bool animate);
+    QWidget *navOuter = nullptr;          // outer frame that owns the sidebar width
+    bool navUserSet = false;
+    bool navLastNarrow = false;
+    int navExpandedWidth = 220;
     void handleModuleAction(const QString &key);
     void refreshCurrentPage();
     void refreshWidget(QWidget *w);
@@ -153,6 +160,7 @@ private:
     QPushButton *overview_btn = nullptr;
     QPushButton *datacenter_btn = nullptr;
     ToolsPage *tools = nullptr;
+    AutoLock *autoLock = nullptr;
     QPushButton *tools_btn = nullptr;
     bool navCollapsed = false;
     int navOrigWidth = 0, navOrigMin = 0, navOrigMax = 16777215;

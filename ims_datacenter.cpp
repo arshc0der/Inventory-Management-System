@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QFrame>
 #include <QList>
+#include <QResizeEvent>
 
 namespace {
 
@@ -257,6 +258,7 @@ DataCenter::DataCenter(QWidget *parent)
     auto *side = new QFrame(this);
     side->setProperty("role", "card");
     side->setFixedWidth(220);
+    m_side = side;
     auto *sl = new QVBoxLayout(side);
     sl->setContentsMargins(0, 12, 0, 8);
     sl->setSpacing(4);
@@ -299,6 +301,13 @@ DataCenter::DataCenter(QWidget *parent)
             break;
         }
     }
+}
+
+void DataCenter::resizeEvent(QResizeEvent *e)
+{
+    QWidget::resizeEvent(e);
+    if (m_side)
+        m_side->setFixedWidth(e->size().width() < 820 ? 150 : 220);   // more room for the table on small windows
 }
 
 void DataCenter::select(int row)

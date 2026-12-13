@@ -371,6 +371,7 @@ QPushButton[role="statusbtn"]:hover { background: #393939; color: #FFFFFF; }
 QPushButton[role="nav"] { background: transparent; color: @navText@; text-align: left; padding: @padNav@; border: none; border-left: 3px solid transparent; border-radius: 0; font-weight: 400; }
 QPushButton[role="nav"]:hover  { background: @navHover@; color: @text@; }
 QPushButton[role="nav"]:focus  { border: none; border-left: 3px solid transparent; padding: @padNav@; }
+QPushButton[role="nav"][collapsed="true"], QPushButton[role="nav"][collapsed="true"]:focus { padding: 11px 0px; text-align: center; }
 QPushButton[role="nav"][active="true"] { background: @navActive@; color: @accent@; border-left: 3px solid @accent@; font-weight: 600; }
 
 QPushButton#toggle_button_main_circle, QPushButton#toggle_button_admin_circle { background: transparent; color: @accent@; border: 1px solid @accent@; border-radius: @radius@; padding: 5px 12px; font-weight: 500; }
@@ -569,7 +570,7 @@ void ThemeManager::classifyButtons(QWidget *root)
                 b->setIcon(QIcon(navIcons.value(name)));
         } else if (text.isEmpty() && !b->icon().isNull()) {
             b->setProperty("role", "icon");
-        } else if ((isLogin && (name == "pushButton" || name == "forgot_password_btn")) || name == "already_signin_btn") {
+        } else if ((isLogin && (name == "pushButton" || name == "forgot_password_btn" || name == "recover_btn" || name == "company_info_btn")) || name == "already_signin_btn") {
             b->setProperty("role", "ghost");
         } else if (name == "toggle_button_main_circle" || name == "toggle_button_admin_circle") {
             // styled by id in the stylesheet

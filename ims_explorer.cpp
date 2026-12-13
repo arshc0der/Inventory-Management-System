@@ -1,6 +1,7 @@
 #include "ims_explorer.h"
 #include "ims_theme.h"
 #include "ims_fx.h"
+#include "ims_responsive.h"
 #include "ims_toast.h"
 #include "globalfunctions.h"
 
@@ -105,8 +106,7 @@ InventoryExplorer::InventoryExplorer(QWidget *parent)
     root->addLayout(head);
 
     // ---- KPI strip -------------------------------------------------------
-    auto *stats = new QHBoxLayout;
-    stats->setSpacing(16);
+    auto *stats = new TileGrid(this, 170, 16);
     auto makeStat = [this, stats](const QString &caption) -> QLabel * {
         auto *card = new QFrame(this);
         card->setProperty("role", "card");
@@ -120,26 +120,31 @@ InventoryExplorer::InventoryExplorer(QWidget *parent)
         v->addWidget(cap);
         v->addWidget(val);
         Fx::installHoverLift(card);
-        stats->addWidget(card, 1);
+        stats->addWidget(card);
         return val;
     };
     m_statSkus      = makeStat(tr("Products"));
     m_statUnits     = makeStat(tr("Units in stock"));
     m_statValue     = makeStat(tr("Inventory value"));
     m_statAttention = makeStat(tr("Need attention"));
-    root->addLayout(stats);
+    root->addWidget(stats);
 
     // ---- toolbar ---------------------------------------------------------
-    auto *bar = new QHBoxLayout;
-    bar->setSpacing(10);
+    auto *bar = new FlowRow(this, 780, 10);
+    auto *leftBox = new QWidget(this);
+    auto *leftL = new QHBoxLayout(leftBox);
+    leftL->setContentsMargins(0, 0, 0, 0);
+    leftL->setSpacing(10);
+    auto *rightBox = new QWidget(this);
+    auto *rightL = new FlowLayout(rightBox, 0, 8, 8);
 
     m_search = new QLineEdit(this);
     m_search->setPlaceholderText(tr("Search by ID, name, category or supplier   (Ctrl+F)"));
     m_search->setClearButtonEnabled(true);
-    m_search->setMinimumWidth(300);
+    m_search->setMinimumWidth(160);
 
     m_category = new QComboBox(this);
-    m_category->setMinimumWidth(190);
+    m_category->setMinimumWidth(120);
 
     m_lowOnly = new QCheckBox(tr("Low stock only"), this);
 
@@ -149,13 +154,14 @@ InventoryExplorer::InventoryExplorer(QWidget *parent)
     refreshBtn->setCursor(Qt::PointingHandCursor);
     exportBtn->setCursor(Qt::PointingHandCursor);
 
-    bar->addWidget(m_search, 2);
-    bar->addWidget(m_category, 1);
-    bar->addWidget(m_lowOnly);
-    bar->addStretch(1);
-    bar->addWidget(refreshBtn);
-    bar->addWidget(exportBtn);
-    root->addLayout(bar);
+    leftL->addWidget(m_search, 2);
+    leftL->addWidget(m_category, 1);
+    leftL->addWidget(m_lowOnly);
+    rightL->addWidget(refreshBtn);
+    rightL->addWidget(exportBtn);
+    bar->addWidget(leftBox, 1);
+    bar->addWidget(rightBox, 0);
+    root->addWidget(bar);
 
     // ---- table -----------------------------------------------------------
     m_model = new QStandardItemModel(0, ColCount, this);
